@@ -1,0 +1,4 @@
+# Normaliza os finais de linha para LF dentro do repositório.
+# Evita que arquivos apareçam como "modificados" no Windows (CRLF vs LF)
+# e garante diffs idênticos entre Windows, Linux e CI.
+* text=auto eol=lf
