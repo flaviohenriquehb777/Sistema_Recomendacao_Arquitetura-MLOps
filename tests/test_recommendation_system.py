@@ -156,6 +156,8 @@ class TestModelIntegration(unittest.TestCase):
             'src/config/paths.py',
             'src/config/model_utils.py',
             'src/config/mlflow_tracking.py',
+            'src/config/clearml_tracking.py',
+            'src/config/sync_clearml_artifacts.py',
             'requirements.txt',
             'README.md'
         ]

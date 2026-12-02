@@ -8,12 +8,13 @@
 [![uv](https://img.shields.io/badge/uv-0.12-261230.svg)](https://docs.astral.sh/uv/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-2.19-orange.svg)](https://www.tensorflow.org/)
 [![DVC](https://img.shields.io/badge/DVC-Enabled-blue.svg)](https://dvc.org/)
+[![ClearML](https://img.shields.io/badge/ClearML-Tracking-8A2BE2.svg)](https://clear.ml/)
 [![MLflow](https://img.shields.io/badge/MLflow-Tracking-blue.svg)](https://mlflow.org/)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub_Actions-green.svg)](https://github.com/features/actions)
+[![CI](https://img.shields.io/badge/CI-GitHub_Actions-green.svg)](https://github.com/features/actions)
 [![FastAPI](https://img.shields.io/badge/Serving-FastAPI-009688.svg)](https://fastapi.tiangolo.com/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](https://www.docker.com/)
 
-**Recomendador de produtos com Deep Learning (NeuMF), avaliação por métricas de ranking, explicabilidade com SHAP, ambiente MLOps completo (uv + DVC/DagsHub + MLflow) e serviço de inferência empacotado (FastAPI + Docker).**
+**Recomendador de produtos com Deep Learning (NeuMF), avaliação por métricas de ranking, explicabilidade com SHAP, ambiente MLOps completo (uv + DVC + ClearML) e serviço de inferência empacotado (FastAPI + Docker).**
 
 </div>
 
@@ -73,8 +74,8 @@ Aprimorar a experiência de compra dos clientes por meio de recomendações alta
 | Modelagem | TensorFlow 2.19 / Keras 3.9 (NeuMF) · scikit-learn · SciPy |
 | Explicabilidade | SHAP 0.49 |
 | Visualização | Matplotlib · Seaborn · ReportLab (relatórios em PDF) |
-| MLOps | **DVC** + **DagsHub** (versionamento) · **MLflow 3** (tracking/registry) |
-| Qualidade e CI/CD | pytest · Ruff · Black · GitHub Actions |
+| MLOps | **DVC** (pipeline) + **ClearML** (tracking, artefatos e registry) |
+| Qualidade e CI | pytest · Ruff · Black · GitHub Actions |
 
 </div>
 
@@ -303,8 +304,13 @@ As três colunas convergem: **categoria e subcategoria** concentram a informaç�
 ### uv — ambiente reprodutível
 O `pyproject.toml` é a **fonte única** do ambiente; o `uv.lock` fixa todas as versões resolvidas (reprodutibilidade total) e o `requirements.txt` é **exportado** do lock para compatibilidade com ferramentas legadas.
 
-### DVC + DagsHub — versionamento de dados e modelos
-O *remote* do DVC é o **DagsHub deste projeto** (`https://dagshub.com/flaviohenriquehb777/Sistema_Recomendacao_Arquitetura-MLOps.dvc`). O pipeline é declarado em `dvc.yaml` com sete estágios:
+### DVC + ClearML — versionamento de dados e artefatos
+O **pipeline** é declarado em `dvc.yaml` com sete estágios, e os **artefatos** (dados tratados, modelos e relatórios) são versionados como um **ClearML Dataset** — o antigo *remote* remoto do DagsHub foi removido. Sincronize-os com:
+
+```bash
+uv run python -m src.config.sync_clearml_artifacts upload     # publica no ClearML
+uv run python -m src.config.sync_clearml_artifacts download   # restaura do ClearML
+```
 
 | Estágio | Comando | Saídas versionadas |
 |:--|:--|:--|
@@ -316,13 +322,18 @@ O *remote* do DVC é o **DagsHub deste projeto** (`https://dagshub.com/flaviohen
 | `perfil_sc_base_04` | `python -m src.scripts.perfil_sc_base_04` | `report/perfil_sc_base_04.json` |
 | `benchmark_escala_sc_base_04` | `python -m src.scripts.benchmark_sc_base_04` | `report/benchmark_sc_base_04_metricas.json` |
 
-### MLflow — tracking e model registry
+### ClearML — tracking, model registry e artefatos
+- Projeto no ClearML com o **mesmo nome do repositório** (`Sistema_Recomendacao_Arquitetura-MLOps`).
+- O treino registra o run final com a flag **`--clearml`**: hiperparâmetros (`task.connect`), métricas (`logger.report_scalar`), artefatos (`task.upload_artifact`) e o modelo no **Model Registry** (`OutputModel`). O modelo é enviado como **cópia temporária**, preservando o arquivo gerenciado pelo DVC.
+- Credenciais em `~/clearml.conf` na **raiz do HOME** (o SDK não lê de `~/.clearml/`).
+
+### MLflow — tracking local (transição)
 - Backend **local em SQLite** (`sqlite:///<raiz>/mlflow.db`) por padrão — 100 % offline e recomendado pelo MLflow 3 (o antigo *file store* `mlruns/` está em *maintenance mode*).
 - *Opt-in* remoto via variável **própria** do projeto (`RECOMENDACAO_MLFLOW_TRACKING_URI`) para não herdar credenciais de outro repositório.
 - Modelo registrado como **`recomendador_neumf`** e consumido por **alias** (`models:/recomendador_neumf@champion`).
 
-### GitHub Actions — CI/CD
-Pipeline em `.github/workflows/ci.yml` com `uv sync --frozen`, **Ruff** (lint), **Black** (formato) e **pytest** (testes).
+### GitHub Actions — CI
+Pipeline em `.github/workflows/ci.yml` com `uv sync --frozen`, geração do `~/clearml.conf` (via secrets `CLEARML_API_ACCESS_KEY` / `CLEARML_API_SECRET_KEY`), download dos artefatos do ClearML, **Ruff** (lint), **Black** (formato) e **pytest** (testes).
 
 ## Estrutura do Repositório
 
@@ -338,12 +349,14 @@ Sistema_Recomendacao_Arquitetura-MLOps/
 │   │   ├── paths.py           # Caminhos canônicos do projeto
 │   │   ├── sc_base_03_data.py # Preparo da base pública sc_base_03 (benchmark real)
 │   │   ├── auxiliares_ml.py   # Utilitários de preparação de dados (downcast)
-│   │   └── mlflow_tracking.py # Setup do MLflow (SQLite/DagsHub) e registro
+│   │   ├── mlflow_tracking.py # Setup do MLflow local (SQLite) e registro
+│   │   ├── clearml_tracking.py # Tracking no ClearML e modelo no Model Registry
+│   │   └── sync_clearml_artifacts.py # Artefatos do DVC no ClearML (upload/download)
 │   └── scripts/
 │       ├── perfil_dados.py        # Auditoria de qualidade da base bruta
 │       ├── perfil_sc_base_04.py   # Auditoria do log de eventos em escala (sc_base_04)
 │       ├── preparar_dados.py      # CSV → Parquet tratado
-│       ├── otimizacao_modelo.py   # Treino do híbrido + métricas + MLflow
+│       ├── otimizacao_modelo.py   # Treino do híbrido + métricas + MLflow/ClearML
 │       ├── modelo_ensemble.py     # Ensemble (estágio complementar)
 │       ├── benchmark_sc_base_03.py # Benchmark em base pública real (sc_base_03)
 │       └── benchmark_sc_base_04.py # Benchmark de escala (sc_base_04) com a régua blindada
@@ -351,9 +364,9 @@ Sistema_Recomendacao_Arquitetura-MLOps/
 ├── tests/                     # pytest (utilidades do modelo, sistema e API)
 ├── report/                    # Figuras SHAP e métricas dos benchmarks (JSON)
 ├── docs/                      # Documentação (roadmap da recomendação em escala)
-├── .github/workflows/ci.yml   # CI/CD
+├── .github/workflows/ci.yml   # CI (lint, testes e download dos artefatos)
 ├── Dockerfile · .dockerignore # Empacotamento do serviço (multi-stage, non-root)
-├── dvc.yaml · .dvc/           # Pipeline e remote DagsHub
+├── dvc.yaml · .dvc/           # Pipeline DVC (artefatos versionados no ClearML)
 ├── pyproject.toml · uv.lock   # Ambiente reprodutível (uv)
 ├── .env.example               # Modelo de credenciais (copiar para .env)
 └── README.md · LICENSE.md
@@ -361,7 +374,7 @@ Sistema_Recomendacao_Arquitetura-MLOps/
 
 ## Instalação e Uso
 
-Pré-requisitos: **Python 3.11**, **uv** (instalação: <https://docs.astral.sh/uv/>) e Git. O *remote* DVC/DagsHub deste projeto é **privado**, logo o `dvc pull` exige um **token do DagsHub** com acesso ao repositório.
+Pré-requisitos: **Python 3.11**, **uv** (instalação: <https://docs.astral.sh/uv/>) e Git. Os artefatos (dados, modelos e relatórios) são versionados no **ClearML**, logo o download exige credenciais válidas do ClearML.
 
 ```bash
 # 1. Clonar o repositório
@@ -371,17 +384,17 @@ cd Sistema_Recomendacao_Arquitetura-MLOps
 # 2. Criar o ambiente a partir do lock (reprodutível)
 uv sync --frozen
 
-# 3. Configurar credenciais (obrigatório para o DVC — o remote DagsHub é privado)
-cp .env.example .env      # preencha DAGSHUB_USER_TOKEN
+# 3. (Opcional) Variáveis locais do MLflow/experimento
+cp .env.example .env
 
-# 4. Autenticar o DVC (grava em .dvc/config.local, ignorado pelo Git) e baixar dados/modelos
-uv run dvc remote modify dagshub --local auth basic
-uv run dvc remote modify dagshub --local user <DAGSHUB_REPO_OWNER>
-uv run dvc remote modify dagshub --local password <DAGSHUB_USER_TOKEN>
-uv run dvc pull
+# 4. Configurar o ClearML (gera ~/clearml.conf na RAIZ do HOME)
+uv run clearml-init      # informe os servidores e as chaves de acesso/segredo
+
+# 5. Baixar os artefatos do ClearML (substitui o antigo `dvc pull`)
+uv run python -m src.config.sync_clearml_artifacts download
 ```
 
-> Sem token válido o `dvc pull` responde `401 Unauthorized`. As credenciais ficam em `.dvc/config.local`, que nunca é versionado.
+> Sem credenciais do ClearML o download falha. Use `uv run python -m src.config.sync_clearml_artifacts upload` para publicar novas versões dos artefatos.
 
 **Reproduzir o pipeline.** O ramo da `sc_base_01` roda ponta a ponta com os dados versionados:
 

@@ -17,7 +17,7 @@
 [project]
 name = "sistema-recomendacao-mlops"
 version = "1.1.0"
-description = "Sistema de recomendação de produtos com explicabilidade (SHAP) e ambiente MLOps completo (DVC + MLflow/DagsHub)."
+description = "Sistema de recomendação de produtos com explicabilidade (SHAP) e ambiente MLOps completo (DVC + ClearML)."
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 license = { file = "LICENSE.md" }
@@ -32,6 +32,7 @@ keywords = [
     "tensorflow",
     "dvc",
     "mlflow",
+    "clearml",
 ]
 classifiers = [
     "Programming Language :: Python :: 3.11",
@@ -69,12 +70,13 @@ dependencies = [
     "fastapi>=0.115",
     "httpx2>=2.16.2",
     "uvicorn>=0.30",
-    # --- MLOps: versionamento de dados (DVC) e rastreamento (MLflow/DagsHub) ---
+    # --- MLOps: versionamento de dados (DVC) e rastreamento (ClearML/MLflow) ---
     # dvc < 3.66 importa o privado `pathspec._DIR_MARK`, removido no pathspec >= 1.0.
     "dvc>=3.66",
     "dvc-http>=2.32",
     "mlflow>=3.0",
-    "dagshub>=0.5",
+    # ClearML: tracking de experimentos e armazenamento de artefatos.
+    "clearml>=2.3",
     # --- Qualidade de código e testes ---
     "pytest>=8,<9",
     "pytest-cov>=5",
@@ -111,7 +113,7 @@ required-environments = [
 target-version = "py311"
 
 [tool.ruff.lint]
-# BLE001 (blind-except): a integração com MLflow/DagsHub é NÃO-BLOQUEANTE por
+# BLE001 (blind-except): a integração com ClearML/MLflow é NÃO-BLOQUEANTE por
 # design. Qualquer falha de tracking (rede, credencial, backend indisponível)
 # deve ser registrada e ignorada para nunca derrubar o pipeline de ML — por isso
 # os wrappers de tracking usam `except Exception` de forma intencional.

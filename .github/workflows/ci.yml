@@ -30,6 +30,21 @@ jobs:
     - name: Install dependencies (uv sync)
       run: uv sync --frozen
 
+    # Gera o ~/clearml.conf na RAIZ do HOME (o SDK NÃO lê de ~/.clearml/).
+    # Requer os secrets CLEARML_API_ACCESS_KEY e CLEARML_API_SECRET_KEY.
+    - name: Configure ClearML
+      env:
+        CLEARML_API_ACCESS_KEY: ${{ secrets.CLEARML_API_ACCESS_KEY }}
+        CLEARML_API_SECRET_KEY: ${{ secrets.CLEARML_API_SECRET_KEY }}
+      run: |
+        printf 'api {\n  api_server: https://api.clear.ml\n  web_server: https://app.clear.ml\n  files_server: https://files.clear.ml\n  credentials {\n    "access_key" = "%s"\n    "secret_key" = "%s"\n  }\n}\n' \
+          "${CLEARML_API_ACCESS_KEY}" "${CLEARML_API_SECRET_KEY}" > ~/clearml.conf
+
+    # Restaura os artefatos versionados (dados, modelos e relatórios) do ClearML.
+    # Substitui o antigo `dvc pull` do remote no DagsHub.
+    - name: Download artifacts (ClearML)
+      run: uv run python -m src.config.sync_clearml_artifacts download
+
     - name: Lint with ruff
       run: uv run ruff check .
 

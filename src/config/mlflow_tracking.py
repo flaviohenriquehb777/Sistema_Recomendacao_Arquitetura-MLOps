@@ -3,7 +3,7 @@ Módulo para configuração e utilização do MLflow para rastreamento de experi
 
 O tracking é OPCIONAL e NÃO-BLOQUEANTE:
 - Se a variável de ambiente ``RECOMENDACAO_MLFLOW_TRACKING_URI`` estiver definida
-  (ex.: servidor remoto do DagsHub deste projeto), ela é usada.
+  (ex.: um servidor MLflow próprio deste projeto), ela é usada.
 - Caso contrário, usa o backend LOCAL em SQLite (``sqlite:///<raiz>/mlflow.db``),
   o backend recomendado pelo MLflow 3 — o antigo file store (``mlruns/``) entrou
   em "maintenance mode" e não recebe novas features.
@@ -42,9 +42,9 @@ MLFLOW_DB_PATH = Path(PROJECT_ROOT) / "mlflow.db"
 MLFLOW_EXPERIMENT_NAME = os.getenv("RECOMENDACAO_MLFLOW_EXPERIMENT", "recomendacao_produtos")
 
 # URI de rastreamento (opt-in remoto). Usamos uma variável PRÓPRIA do projeto para
-# não herdar o MLFLOW_TRACKING_URI global, que pode apontar para outro repositório
-# (ex.: outro projeto DagsHub). Para usar um servidor remoto:
-#   export RECOMENDACAO_MLFLOW_TRACKING_URI=https://dagshub.com/<owner>/<repo>.mlflow
+# não herdar o MLFLOW_TRACKING_URI global, que pode apontar para outro repositório.
+# Para usar um servidor MLflow próprio:
+#   export RECOMENDACAO_MLFLOW_TRACKING_URI=http://127.0.0.1:5000
 # Padrão: backend local SQLite, permitindo treinar 100% offline.
 MLFLOW_TRACKING_URI = os.getenv(
     "RECOMENDACAO_MLFLOW_TRACKING_URI", f"sqlite:///{MLFLOW_DB_PATH.as_posix()}"
@@ -68,15 +68,6 @@ def setup_mlflow(experiment_name: str | None = None):
     try:
         if MLFLOW_TRACKING_URI.startswith("file:"):
             MLRUNS_DIR.mkdir(parents=True, exist_ok=True)
-        elif MLFLOW_TRACKING_URI.startswith("http"):
-            # Tracking remoto (ex.: DagsHub): autentica com o token DESTE projeto,
-            # sobrescrevendo qualquer MLFLOW_TRACKING_* global (de outro projeto).
-            token = os.getenv("DAGSHUB_USER_TOKEN")
-            if token:
-                os.environ["MLFLOW_TRACKING_USERNAME"] = os.getenv(
-                    "DAGSHUB_REPO_OWNER", "flaviohenriquehb777"
-                )
-                os.environ["MLFLOW_TRACKING_PASSWORD"] = token
         mlflow.set_tracking_uri(MLFLOW_TRACKING_URI)
         # Garante que o experimento exista e esteja ativo (evita "experiment ID 0").
         if mlflow.get_experiment_by_name(nome_experimento) is None:

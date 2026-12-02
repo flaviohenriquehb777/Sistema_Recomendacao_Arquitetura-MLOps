@@ -35,8 +35,11 @@ Saídas (outs do DVC):
     models/subcategory_encoder_otimizado.pkl
 
 Uso:
-    python -m src.scripts.otimizacao_modelo
+    python -m src.scripts.otimizacao_modelo            # treina e registra no MLflow
+    python -m src.scripts.otimizacao_modelo --clearml  # + tracking/registry no ClearML
 """
+
+import argparse
 
 import joblib
 import pandas as pd
@@ -101,7 +104,7 @@ def imprimir_metricas(titulo: str, metricas: dict) -> None:
     print("=" * 70)
 
 
-def main() -> None:
+def main(use_clearml: bool = False) -> None:
     print("=" * 70)
     print("TREINAMENTO DO RECOMENDADOR (OBJETIVO DE RANKING — NeuMF)")
     print("=" * 70)
@@ -236,6 +239,25 @@ def main() -> None:
         joblib.dump(encoder, caminho)
         print(f"Encoder salvo em: {caminho}")
 
+    # --- Registro no ClearML (opt-in via --clearml; não-bloqueante) ----------
+    # O MLflow acima segue ativo durante a transição. O modelo vai ao Model
+    # Registry do ClearML como CÓPIA — o arquivo original (gerenciado pelo DVC)
+    # é preservado.
+    if use_clearml:
+        from src.config.clearml_tracking import log_final_model_to_clearml
+
+        artefatos = [
+            caminho_modelo,
+            caminho_hybrid,
+            *(MODELS_DIR / f"{nome}_encoder_otimizado.pkl" for nome in encoders),
+        ]
+        log_final_model_to_clearml(
+            params=params_log,
+            metrics=metricas_log,
+            artifacts=artefatos,
+            model_path=caminho_modelo,
+        )
+
     # --- Demonstração de recomendação ---------------------------------------
     cliente_demo = df["Customer Name"].iloc[0]
     recomendacoes = recommend_products(
@@ -252,4 +274,13 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(
+        description="Treino do recomendador NeuMF híbrido (popularity-first)."
+    )
+    parser.add_argument(
+        "--clearml",
+        action="store_true",
+        help="Registra o run final no ClearML (tracking + Model Registry), além do MLflow.",
+    )
+    args = parser.parse_args()
+    main(use_clearml=args.clearml)

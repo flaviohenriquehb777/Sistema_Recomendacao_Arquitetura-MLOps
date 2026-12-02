@@ -35,16 +35,12 @@ antlr4-python3-runtime==4.9.3
 anyio==4.14.2
     # via
     #   fastapi
-    #   gql
-    #   httpx
     #   httpx2
     #   jupyter-server
     #   mlflow-skinny
     #   starlette
 appdirs==1.4.4
-    # via
-    #   dagshub
-    #   iterative-telemetry
+    # via iterative-telemetry
 appnope==1.0.0 ; sys_platform == 'darwin'
     # via ipykernel
 argon2-cffi==25.1.0
@@ -66,6 +62,7 @@ atpublic==9.0.0
 attrs==26.1.0
     # via
     #   aiohttp
+    #   clearml
     #   dvc
     #   dvc-data
     #   jsonschema
@@ -73,8 +70,6 @@ attrs==26.1.0
     #   sqltrie
 babel==2.18.0
     # via jupyterlab-server
-backoff==2.2.1
-    # via gql
 beautifulsoup4==4.15.0
     # via nbconvert
 billiard==4.3.2
@@ -85,12 +80,6 @@ bleach==6.4.0
     # via nbconvert
 blinker==1.9.0
     # via flask
-boto3==1.44.5
-    # via dagshub
-botocore==1.44.5
-    # via
-    #   boto3
-    #   s3transfer
 cachetools==7.3.2
     # via
     #   mlflow-skinny
@@ -102,8 +91,6 @@ celery==5.6.3
 certifi==2026.10.23
     # via
     #   databricks-sdk
-    #   httpcore
-    #   httpx
     #   requests
 cffi==2.1.1
     # via
@@ -115,6 +102,8 @@ cfgv==3.5.0
     # via pre-commit
 charset-normalizer==3.5.2
     # via requests
+clearml==2.3.0
+    # via sistema-recomendacao-mlops
 click==8.5.1
     # via
     #   black
@@ -122,7 +111,6 @@ click==8.5.1
     #   click-didyoumean
     #   click-plugins
     #   click-repl
-    #   dagshub
     #   flask
     #   mlflow-skinny
     #   typer
@@ -163,18 +151,10 @@ cryptography==50.0.2
     #   mlflow
 cycler==0.12.1
     # via matplotlib
-dacite==1.6.0
-    # via dagshub
-dagshub==0.7.3
-    # via sistema-recomendacao-mlops
-dagshub-annotation-converter==0.3.0
-    # via dagshub
 databricks-sdk==0.168.0
     # via
     #   mlflow-skinny
     #   mlflow-tracing
-dataclasses-json==0.6.7
-    # via dagshub
 debugpy==1.8.22
     # via ipykernel
 decorator==5.3.1
@@ -268,28 +248,26 @@ funcy==2.1
     #   dvc-task
     #   gto
     #   scmrepo
+furl==2.1.4
+    # via clearml
 gast==0.4.0
     # via tensorflow
 gitdb==4.0.12
     # via gitpython
 gitpython==3.2.1
     # via
-    #   dagshub
     #   mlflow-skinny
     #   scmrepo
 google-auth==2.62.2
     # via databricks-sdk
 google-pasta==0.2.0
     # via tensorflow
-gql==4.0.0
-    # via dagshub
 grandalf==0.8
     # via dvc
 graphene==3.4.3
     # via mlflow
 graphql-core==3.2.14
     # via
-    #   gql
     #   graphene
     #   graphql-relay
 graphql-relay==3.2.0
@@ -306,19 +284,14 @@ gunicorn==21.2.0 ; sys_platform != 'win32'
     # via mlflow
 h11==0.16.0
     # via
-    #   httpcore
     #   httpcore2
     #   uvicorn
 h5py==3.16.0
     # via
     #   keras
     #   tensorflow
-httpcore==1.0.9
-    # via httpx
 httpcore2==2.16.2 ; sys_platform != 'emscripten'
     # via httpx2
-httpx==0.28.1
-    # via dagshub
 httpx2==2.16.2
     # via sistema-recomendacao-mlops
 huey==3.5.4
@@ -330,7 +303,6 @@ identify==2.6.20
 idna==3.20
     # via
     #   anyio
-    #   httpx
     #   httpx2
     #   jsonschema
     #   requests
@@ -374,10 +346,6 @@ jinja2==3.1.6
     #   jupyterlab
     #   jupyterlab-server
     #   nbconvert
-jmespath==1.1.0
-    # via
-    #   boto3
-    #   botocore
 joblib==1.6.0
     # via
     #   scikit-learn
@@ -388,6 +356,7 @@ jsonpointer==3.12
     # via jsonschema
 jsonschema==4.26.0
     # via
+    #   clearml
     #   jupyter-events
     #   jupyterlab-server
     #   nbformat
@@ -455,8 +424,6 @@ libclang==18.1.1
     # via tensorflow
 llvmlite==0.50.0
     # via numba
-lxml==6.1.3
-    # via dagshub-annotation-converter
 mako==1.4.3
     # via alembic
 markdown==3.11.3
@@ -468,8 +435,6 @@ markupsafe==3.0.4
     #   mako
     #   nbconvert
     #   werkzeug
-marshmallow==3.26.2
-    # via dataclasses-json
 matplotlib==3.10.9
     # via
     #   mlflow
@@ -499,7 +464,6 @@ mypy-extensions==1.2.0
     # via
     #   black
     #   isort
-    #   typing-inspect
 namex==0.1.0
     # via keras
 nbclient==0.11.0
@@ -532,8 +496,8 @@ numba==0.68.1
     # via shap
 numpy==1.26.4
     # via
+    #   clearml
     #   contourpy
-    #   dagshub-annotation-converter
     #   h5py
     #   keras
     #   matplotlib
@@ -574,6 +538,8 @@ opt-einsum==3.4.0
     # via tensorflow
 optree==0.20.0
     # via keras
+orderedmultidict==1.0.2
+    # via furl
 orjson==3.13.0 ; implementation_name == 'cpython'
     # via
     #   dvc-data
@@ -593,7 +559,6 @@ packaging==26.3
     #   jupyterlab
     #   jupyterlab-server
     #   keras
-    #   marshmallow
     #   matplotlib
     #   mlflow-skinny
     #   mlflow-tracing
@@ -608,8 +573,6 @@ packaging==26.3
     #   virtualenv
 pandas==2.2.3
     # via
-    #   dagshub
-    #   dagshub-annotation-converter
     #   mlflow
     #   seaborn
     #   shap
@@ -618,18 +581,18 @@ pandocfilters==1.5.1
     # via nbconvert
 parso==0.8.7
     # via jedi
+pathlib2==2.3.7.post1
+    # via clearml
 pathspec==1.1.1
     # via
     #   black
     #   dvc
     #   scmrepo
-pathvalidate==3.0.0
-    # via dagshub
 pexpect==4.9.0 ; sys_platform != 'win32'
     # via ipython
 pillow==13.0.0
     # via
-    #   dagshub-annotation-converter
+    #   clearml
     #   matplotlib
     #   reportlab
 platformdirs==4.14.7
@@ -667,6 +630,7 @@ protobuf==4.25.9
     #   tensorflow
 psutil==7.2.2
     # via
+    #   clearml
     #   dvc
     #   flufl-lock
 ptyprocess==0.7.0 ; os_name != 'nt' or sys_platform != 'win32'
@@ -687,7 +651,6 @@ pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
 pydantic==2.14.3
     # via
-    #   dagshub-annotation-converter
     #   fastapi
     #   gto
     #   mlflow-skinny
@@ -713,8 +676,11 @@ pygtrie==2.6.2
     #   dvc-data
     #   scmrepo
     #   sqltrie
+pyjwt==2.15.1
+    # via clearml
 pyparsing==3.0.9
     # via
+    #   clearml
     #   dvc
     #   grandalf
     #   matplotlib
@@ -728,9 +694,8 @@ pytest-cov==7.1.0
 python-dateutil==2.9.0.post0
     # via
     #   arrow
-    #   botocore
     #   celery
-    #   dagshub
+    #   clearml
     #   graphene
     #   jupyter-client
     #   matplotlib
@@ -760,8 +725,7 @@ pywinpty==3.1.2 ; (python_full_version < '3.11.5' and os_name == 'nt') or (os_na
     #   terminado
 pyyaml==6.0.3
     # via
-    #   dagshub
-    #   dagshub-annotation-converter
+    #   clearml
     #   jupyter-events
     #   mlflow-skinny
     #   omegaconf
@@ -778,6 +742,7 @@ qtpy==2.4.3
     # via qtconsole
 referencing==0.37.0
     # via
+    #   clearml
     #   jsonschema
     #   jsonschema-specifications
     #   jupyter-events
@@ -785,18 +750,15 @@ reportlab==4.0.4
     # via sistema-recomendacao-mlops
 requests==2.34.2
     # via
+    #   clearml
     #   databricks-sdk
     #   docker
     #   dvc
     #   dvc-studio-client
-    #   gql
     #   iterative-telemetry
     #   jupyterlab-server
     #   mlflow-skinny
-    #   requests-toolbelt
     #   tensorflow
-requests-toolbelt==1.0.0
-    # via gql
 rfc3339-validator==0.1.4
     # via
     #   jsonschema
@@ -809,7 +771,6 @@ rfc3987-syntax==1.1.0
     # via jsonschema
 rich==13.1.0
     # via
-    #   dagshub
     #   dvc
     #   gto
     #   keras
@@ -824,8 +785,6 @@ ruamel-yaml==0.19.1
     #   gto
 ruff==0.17.5
     # via sistema-recomendacao-mlops
-s3transfer==0.19.3
-    # via boto3
 scikit-learn==1.6.1
     # via
     #   mlflow
@@ -846,9 +805,7 @@ scmrepo==3.6.2
 seaborn==0.13.2
     # via sistema-recomendacao-mlops
 semver==3.1.2
-    # via
-    #   dagshub
-    #   gto
+    # via gto
 send2trash==2.2.0
     # via jupyter-server
 setuptools==84.2.1
@@ -869,12 +826,15 @@ shtab==1.13.0
 six==1.17.0
     # via
     #   astunparse
+    #   clearml
+    #   furl
     #   google-pasta
+    #   orderedmultidict
+    #   pathlib2
     #   python-dateutil
     #   rfc3339-validator
     #   tensorboard
     #   tensorflow
-    #   treelib
 skops==0.16.0
     # via mlflow
 slicer==0.0.8
@@ -903,8 +863,6 @@ tabulate==0.10.0
     # via
     #   dvc
     #   gto
-tenacity==8.2.3
-    # via dagshub
 tensorboard==2.19.0
     # via tensorflow
 tensorboard-data-server==0.7.2
@@ -959,8 +917,6 @@ traitlets==5.16.1
     #   nbconvert
     #   nbformat
     #   qtconsole
-treelib==1.6.4
-    # via dagshub
 truststore==0.10.5 ; sys_platform != 'emscripten'
     # via
     #   httpcore2
@@ -975,7 +931,6 @@ typing-extensions==4.16.0
     #   anyio
     #   asyncssh
     #   beautifulsoup4
-    #   dagshub-annotation-converter
     #   dulwich
     #   fastapi
     #   graphene
@@ -993,10 +948,7 @@ typing-extensions==4.16.0
     #   sqlalchemy
     #   starlette
     #   tensorflow
-    #   typing-inspect
     #   typing-inspection
-typing-inspect==0.9.0
-    # via dataclasses-json
 typing-inspection==0.4.5
     # via
     #   fastapi
@@ -1013,7 +965,7 @@ uri-template==1.3.0
     # via jsonschema
 urllib3==2.8.0
     # via
-    #   botocore
+    #   clearml
     #   databricks-sdk
     #   docker
     #   dulwich
@@ -1061,9 +1013,7 @@ widgetsnbextension==3.6.10
 wrapt==2.5.2
     # via tensorflow
 yarl==1.25.1
-    # via
-    #   aiohttp
-    #   gql
+    # via aiohttp
 zc-lockfile==4.1
     # via dvc
 zipp==4.1.2

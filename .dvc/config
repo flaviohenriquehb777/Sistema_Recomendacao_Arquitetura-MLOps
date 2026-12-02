@@ -1,5 +1,8 @@
-[core]
-    remote = dagshub
-['remote "dagshub"']
-    url = https://dagshub.com/flaviohenriquehb777/Sistema_Recomendacao_Arquitetura-MLOps.dvc
-    user = flaviohenriquehb777
+# O *remote* remoto do DVC foi REMOVIDO na migração do DagsHub para o ClearML.
+#
+# O armazenamento de artefatos (dados, modelos e relatórios) agora vive no
+# ClearML Datasets — sincronize com:
+#     python -m src.config.sync_clearml_artifacts upload     # publica
+#     python -m src.config.sync_clearml_artifacts download   # restaura
+#
+# O DVC segue versionando o *pipeline* reprodutível (dvc.yaml / dvc.lock).

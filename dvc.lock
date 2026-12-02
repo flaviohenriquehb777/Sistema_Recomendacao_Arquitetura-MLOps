@@ -37,8 +37,8 @@ stages:
       size: 892
     - path: src/config/mlflow_tracking.py
       hash: md5
-      md5: 36a3827fcca7ad7466d2927b2d39b8fb
-      size: 9353
+      md5: dc1ee5000533d10ea9487d77bc9db181
+      size: 8799
     - path: src/config/model_utils.py
       hash: md5
       md5: 1653165de4a79065bbb5109575b6dd63
@@ -49,8 +49,8 @@ stages:
       size: 1591
     - path: src/scripts/otimizacao_modelo.py
       hash: md5
-      md5: ec6ceb5a99b0fbe7bf9cf4f1aa3d69e0
-      size: 10727
+      md5: d1717685bf8f0b04455ddf1f1b357c79
+      size: 11996
     outs:
     - path: models/best_model_recomendacao_otimizado.keras
       hash: md5
@@ -122,8 +122,8 @@ stages:
       size: 408929907
     - path: src/config/mlflow_tracking.py
       hash: md5
-      md5: 36a3827fcca7ad7466d2927b2d39b8fb
-      size: 9353
+      md5: dc1ee5000533d10ea9487d77bc9db181
+      size: 8799
     - path: src/config/model_utils.py
       hash: md5
       md5: 1653165de4a79065bbb5109575b6dd63
