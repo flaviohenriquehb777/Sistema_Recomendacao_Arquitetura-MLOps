@@ -324,8 +324,24 @@ uv run python -m src.config.sync_clearml_artifacts download   # restaura do Clea
 
 ### ClearML — tracking, model registry e artefatos
 - Projeto no ClearML com o **mesmo nome do repositório** (`Sistema_Recomendacao_Arquitetura-MLOps`).
-- O treino registra o run final com a flag **`--clearml`**: hiperparâmetros (`task.connect`), métricas (`logger.report_scalar`), artefatos (`task.upload_artifact`) e o modelo no **Model Registry** (`OutputModel`). O modelo é enviado como **cópia temporária**, preservando o arquivo gerenciado pelo DVC.
+- O treino registra o run final com a flag **`--clearml`**: hiperparâmetros (`task.connect`), artefatos (`task.upload_artifact`) e o modelo no **Model Registry** (`OutputModel`). O modelo é enviado como **cópia temporária**, preservando o arquivo gerenciado pelo DVC.
 - Credenciais em `~/clearml.conf` na **raiz do HOME** (o SDK não lê de `~/.clearml/`).
+
+#### Onde as métricas aparecem: TASKS → SCALARS vs MODELS → SCALARS
+A publicação é dividida para não duplicar detalhe onde ele não agrega:
+
+| Local | Conteúdo | Papel |
+|:--|:--|:--|
+| **TASKS → SCALARS** (`title="metricas"`) | Conjunto **completo**: métricas do híbrido no teste, NeuMF puro e baselines (mais-populares, aleatório), além de `alpha`, `val_ndcg`, épocas etc. | Detalhe, comparações e **histórico** de execuções |
+| **MODELS → SCALARS** (`title="teste (holdout leave-last-out)"`) | **Resumo enxuto do campeão**: `ndcg@7`, `hit_rate@7`, `map@7`, `ganho_ndcg_sobre_populares` | Resultado de negócio fixado ao artefato publicado |
+
+O modelo também recebe **metadados de rastreabilidade** (`OutputModel.set_metadata`): `base`, `top_k`, `seed`, `alpha`, `artifact_version` (SHA-256 curto do `.keras`), `commit` (SHA curto do git), `holdout` e `eval_set`. Assim, cada versão do modelo é autoexplicativa.
+
+#### Política de versionamento do campeão
+- **Cada execução cria UMA única versão imutável** do modelo — nunca reutilizamos `base_model_id`, então modelos publicados não são sobrescritos.
+- A versão promovida a campeão ativo recebe a tag **`champion`** (mais `base:<...>` e `k:<...>`), o que a torna localizável na família de modelos.
+- O **histórico** permanece no ClearML: as TASKS guardam as execuções; os MODELOS guardam o artefato + resumo. Nada é apagado nem arquivado automaticamente.
+- Para **republicar** o campeão (ex.: após trocar as credenciais), use `uv run python -m src.scripts.publicar_campeao` — ele reavalia o holdout do modelo salvo de forma determinística e **não retreina**.
 
 ### MLflow — tracking local (transição)
 - Backend **local em SQLite** (`sqlite:///<raiz>/mlflow.db`) por padrão — 100 % offline e recomendado pelo MLflow 3 (o antigo *file store* `mlruns/` está em *maintenance mode*).
@@ -334,6 +350,8 @@ uv run python -m src.config.sync_clearml_artifacts download   # restaura do Clea
 
 ### GitHub Actions — CI
 Pipeline em `.github/workflows/ci.yml` com `uv sync --frozen`, geração do `~/clearml.conf` (via secrets `CLEARML_API_ACCESS_KEY` / `CLEARML_API_SECRET_KEY`), download dos artefatos do ClearML, **Ruff** (lint), **Black** (formato) e **pytest** (testes).
+
+O workflow manual **`.github/workflows/publicar-campeao.yml`** (disparo em *Actions → Run workflow*) publica o campeão no ClearML a partir dos artefatos congelados — reaproveita as mesmas credenciais e **não retreina**.
 
 ## Estrutura do Repositório
 
@@ -358,13 +376,14 @@ Sistema_Recomendacao_Arquitetura-MLOps/
 │       ├── preparar_dados.py      # CSV → Parquet tratado
 │       ├── otimizacao_modelo.py   # Treino do híbrido + métricas + MLflow/ClearML
 │       ├── modelo_ensemble.py     # Ensemble (estágio complementar)
+│       ├── publicar_campeao.py    # Publica o campeão no ClearML (artefatos congelados)
 │       ├── benchmark_sc_base_03.py # Benchmark em base pública real (sc_base_03)
 │       └── benchmark_sc_base_04.py # Benchmark de escala (sc_base_04) com a régua blindada
 ├── serving/                   # Serviço de inferência (FastAPI): app, service, schemas
 ├── tests/                     # pytest (utilidades do modelo, sistema e API)
 ├── report/                    # Figuras SHAP e métricas dos benchmarks (JSON)
 ├── docs/                      # Documentação (roadmap da recomendação em escala)
-├── .github/workflows/ci.yml   # CI (lint, testes e download dos artefatos)
+├── .github/workflows/         # ci.yml (lint, testes) e publicar-campeao.yml (registro manual)
 ├── Dockerfile · .dockerignore # Empacotamento do serviço (multi-stage, non-root)
 ├── dvc.yaml · .dvc/           # Pipeline DVC (artefatos versionados no ClearML)
 ├── pyproject.toml · uv.lock   # Ambiente reprodutível (uv)

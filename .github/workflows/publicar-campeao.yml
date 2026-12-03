@@ -1,0 +1,44 @@
+name: Publicar campeão no ClearML
+
+# Registro do campeão no ClearML (MODELS → SCALARS) a partir dos artefatos
+# CONGELADOS — não retreina. Reavalia o holdout de teste de forma determinística
+# e publica o resumo no Model Registry (+ detalhe completo na Task).
+#
+# Disparo manual (Actions → "Publicar campeão no ClearML" → Run workflow).
+# Requer os secrets CLEARML_API_ACCESS_KEY / CLEARML_API_SECRET_KEY.
+on:
+  workflow_dispatch:
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+
+    # uv é a fonte única do ambiente (pyproject.toml + uv.lock).
+    - name: Install uv
+      uses: astral-sh/setup-uv@v10.3.3
+      with:
+        python-version: '3.11'
+        enable-cache: true
+
+    - name: Install dependencies (uv sync)
+      run: uv sync --frozen
+
+    # Gera o ~/clearml.conf na RAIZ do HOME (o SDK NÃO lê de ~/.clearml/).
+    - name: Configure ClearML
+      env:
+        CLEARML_API_ACCESS_KEY: ${{ secrets.CLEARML_API_ACCESS_KEY }}
+        CLEARML_API_SECRET_KEY: ${{ secrets.CLEARML_API_SECRET_KEY }}
+      run: |
+        printf 'api {\n  api_server: https://api.clear.ml\n  web_server: https://app.clear.ml\n  files_server: https://files.clear.ml\n  credentials {\n    "access_key" = "%s"\n    "secret_key" = "%s"\n  }\n}\n' \
+          "${CLEARML_API_ACCESS_KEY}" "${CLEARML_API_SECRET_KEY}" > ~/clearml.conf
+
+    # Restaura os artefatos versionados (dados tratados + modelos) do ClearML.
+    - name: Download artifacts (ClearML)
+      run: uv run python -m src.config.sync_clearml_artifacts download
+
+    - name: Publish champion to ClearML
+      run: uv run python -m src.scripts.publicar_campeao

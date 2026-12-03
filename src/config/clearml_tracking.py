@@ -16,8 +16,10 @@ Uso:
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -32,6 +34,56 @@ load_dotenv(str(PROJECT_ROOT / ".env"))
 CLEARML_PROJECT_NAME = os.getenv(
     "RECOMENDACAO_CLEARML_PROJECT", "Sistema_Recomendacao_Arquitetura-MLOps"
 )
+
+# ---------------------------------------------------------------------------
+# Resumo do campeão publicado no MODELO (MODELS → SCALARS)
+# ---------------------------------------------------------------------------
+# O MODELO recebe apenas um resumo enxuto, focado no objetivo de negócio deste
+# projeto (ranking implícito top-7 no holdout). O conjunto COMPLETO de métricas,
+# as comparações com os baselines (híbrido, NeuMF puro, mais-populares, aleatório)
+# e o histórico de execuções ficam na TASK (TASKS → SCALARS) — ver
+# `log_final_model_to_clearml`.
+#
+# Título do grupo de escalares: deixa explícito o CONJUNTO de avaliação (o
+# holdout leave-last-out do teste — nunca métricas de treino/validação).
+CHAMPION_SCALARS_TITLE = "teste (holdout leave-last-out)"
+
+# Métricas do campeão que sintetizam o resultado de negócio do recomendador.
+# Chaves conferidas em `metricas_log` de `src/scripts/otimizacao_modelo.py`.
+CHAMPION_SUMMARY_METRICS = (
+    "ndcg@7",                      # qualidade de ranking (métrica-alvo do projeto)
+    "hit_rate@7",                  # % de clientes com item relevante no top-7
+    "map@7",                       # precisão média do top-7
+    "ganho_ndcg_sobre_populares",  # ganho relativo vs baseline mais-populares
+)
+
+# Rótulo que marca, na família de modelos, a versão promovida a campeão ativo.
+CHAMPION_TAG = "champion"
+
+
+def _artifact_digest(model_path) -> str:
+    """SHA-256 (12 caracteres) do artefato — identifica a versão do modelo."""
+    h = hashlib.sha256()
+    with open(model_path, "rb") as fh:
+        for bloco in iter(lambda: fh.read(1 << 20), b""):
+            h.update(bloco)
+    return h.hexdigest()[:12]
+
+
+def _git_commit() -> str | None:
+    """SHA curto do commit atual (best-effort; None se o git não estiver disponível)."""
+    try:
+        return (
+            subprocess.check_output(
+                ["git", "rev-parse", "--short", "HEAD"],
+                cwd=str(PROJECT_ROOT),
+                stderr=subprocess.DEVNULL,
+            )
+            .decode()
+            .strip()
+        )
+    except Exception:
+        return None
 
 
 def setup_clearml(task_name: str, project_name: str | None = None):
@@ -60,9 +112,13 @@ def setup_clearml(task_name: str, project_name: str | None = None):
         return None
 
 
-def _register_model(task, model_path, model_name: str):
+def _register_model(task, model_path, model_name: str, tags=None):
     """
     Registra o modelo no Model Registry do ClearML (``OutputModel``).
+
+    Cada execução cria UMA nova versão imutável do modelo (o histórico é
+    preservado e a linhagem Task→Model permanece intacta). Nunca reutilizamos
+    um ``base_model_id``: o projeto não sobrescreve modelos já publicados.
 
     ⚠️ BUG CONHECIDO: ``OutputModel.update_weights()`` MOVE o arquivo de origem
     (apaga o original). Para preservar o artefato gerenciado pelo DVC, enviamos
@@ -75,12 +131,51 @@ def _register_model(task, model_path, model_name: str):
     copia = Path(temp_dir) / origem.name
     try:
         shutil.copy2(origem, copia)
-        output_model = OutputModel(task=task, name=model_name, framework="TensorFlow")
+        output_model = OutputModel(
+            task=task, name=model_name, framework="TensorFlow", tags=list(tags or [])
+        )
         output_model.update_weights(weights_filename=str(copia))
         return output_model
     finally:
         # Descarta a cópia temporária (e a pasta) após o upload.
         shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+def _report_champion_scalars(output_model, metrics) -> None:
+    """
+    Publica no MODELO (MODELS → SCALARS) o resumo enxuto do campeão.
+
+    Só as métricas de negócio do holdout entram aqui; o restante permanece na
+    TASK. O título do grupo explicita o conjunto de avaliação.
+    """
+    metrics = metrics or {}
+    for chave in CHAMPION_SUMMARY_METRICS:
+        if chave in metrics:
+            output_model.report_scalar(
+                title=CHAMPION_SCALARS_TITLE,
+                series=str(chave),
+                value=float(metrics[chave]),
+                iteration=0,
+            )
+
+
+def _set_champion_metadata(output_model, params, metrics, model_path) -> None:
+    """Anexa ao modelo os metadados de rastreabilidade (versão, commit, seed, holdout)."""
+    params = params or {}
+    metrics = metrics or {}
+    metadados = {
+        "base": params.get("base"),
+        "top_k": params.get("top_k"),
+        "seed": params.get("seed"),
+        "alpha": metrics.get("alpha"),
+        "artifact_version": _artifact_digest(model_path),
+        "commit": _git_commit(),
+        "holdout": "leave-last-out: último item por cliente = teste; penúltimo = validação",
+        "eval_set": "teste (holdout) — catálogo completo, excluindo itens vistos no treino",
+    }
+    for chave, valor in metadados.items():
+        if valor is not None:
+            output_model.set_metadata(chave, str(valor))
 
 
 def log_final_model_to_clearml(
@@ -95,6 +190,13 @@ def log_final_model_to_clearml(
     """
     Registra no ClearML o run final: hiperparâmetros, métricas, artefatos e o
     modelo no Model Registry.
+
+    Divisão da publicação (evita duplicar detalhe onde ele não agrega):
+      * TASK (TASKS → SCALARS): conjunto COMPLETO de métricas, comparações com
+        os baselines e o histórico de execuções.
+      * MODEL (MODELS → SCALARS): resumo enxuto do campeão no holdout
+        (``CHAMPION_SUMMARY_METRICS``) + metadados de rastreabilidade (versão do
+        artefato, commit, seed e definição do holdout).
 
     Equivale ao ``log_run`` do MLflow (mantido ativo durante a transição),
     acrescentando o registro do modelo via ``OutputModel``.
@@ -121,7 +223,7 @@ def log_final_model_to_clearml(
         # 1) Hiperparâmetros/metadados.
         task.connect(dict(params or {}), name="hiperparametros")
 
-        # 2) Métricas (séries escalares).
+        # 2) Métricas COMPLETAS (TASKS → SCALARS): detalhes, baselines e histórico.
         logger = task.get_logger()
         for chave, valor in (metrics or {}).items():
             logger.report_scalar(
@@ -134,9 +236,18 @@ def log_final_model_to_clearml(
             if arquivo.exists():
                 task.upload_artifact(name=arquivo.name, artifact_object=str(arquivo))
 
-        # 4) Modelo no Model Registry.
+        # 4) Modelo no Model Registry + resumo enxuto do campeão (MODELS → SCALARS).
         if model_path is not None and Path(model_path).exists():
-            _register_model(task, model_path, model_name)
+            base = (params or {}).get("base")
+            top_k = (params or {}).get("top_k")
+            tags = [CHAMPION_TAG]
+            if base:
+                tags.append(f"base:{base}")
+            if top_k is not None:
+                tags.append(f"k:{top_k}")
+            output_model = _register_model(task, model_path, model_name, tags=tags)
+            _report_champion_scalars(output_model, metrics)
+            _set_champion_metadata(output_model, params, metrics, model_path)
 
         print(f"ClearML: task '{task_name}' registrada (id={task.id}).")
         return task.id

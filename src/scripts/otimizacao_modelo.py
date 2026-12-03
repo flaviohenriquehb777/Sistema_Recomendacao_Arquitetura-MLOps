@@ -207,6 +207,7 @@ def main(use_clearml: bool = False) -> None:
     }
     params_log = {
         "base": "sc_base_01",
+        "seed": RANDOM_SEED,
         "embedding_dim": EMBEDDING_DIM,
         "l2_strength": L2_STRENGTH,
         "dropout": DROPOUT,

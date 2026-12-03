@@ -7,8 +7,10 @@
 #   2) runtime : imagem enxuta (sem uv, sem cache) rodando como usuário não-root.
 #
 # Atenção: os artefatos de modelo e os dados tratados são versionados via DVC
-# (não no git). Rode `dvc pull` antes do build para que `models/` e
-# `dados/sc_base_01/sc_base_01_tratado.parquet` existam no contexto de build.
+# (não no git) e armazenados no ClearML Datasets. Rode o download antes do build
+# para que `models/` e `dados/sc_base_01/sc_base_01_tratado.parquet` existam no
+# contexto de build:
+#   python -m src.config.sync_clearml_artifacts download
 #
 #   docker build -t sistema-recomendacao:latest .
 #   docker run --rm -p 8000:8000 sistema-recomendacao:latest
