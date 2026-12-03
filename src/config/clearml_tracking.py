@@ -248,6 +248,11 @@ def log_final_model_to_clearml(
             output_model = _register_model(task, model_path, model_name, tags=tags)
             _report_champion_scalars(output_model, metrics)
             _set_champion_metadata(output_model, params, metrics, model_path)
+            # Expõe o ID da VERSÃO do modelo no Registry (linhagem Task→Model).
+            print(
+                f"ClearML: modelo '{model_name}' publicado no Registry "
+                f"(model_id={output_model.id})."
+            )
 
         print(f"ClearML: task '{task_name}' registrada (id={task.id}).")
         return task.id

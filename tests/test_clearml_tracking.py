@@ -5,6 +5,7 @@ Tudo é MOCKADO: não há rede nem credenciais. Verificamos o contrato do módul
   * o resumo enxuto do campeão é publicado no OBJETO do modelo (MODELS → SCALARS);
   * o conjunto completo de métricas permanece na TASK (TASKS → SCALARS);
   * metadados de rastreabilidade (versão, commit, seed, holdout) são anexados;
+  * o ID da versão publicada no Registry é exposto no log (linhagem Task→Model);
   * falhas de logging NÃO interrompem o treino (função não-bloqueante);
   * uma execução cria UM único modelo (sem duplicatas / sem sobrescrever).
 """
@@ -62,6 +63,7 @@ class _FakeOutputModel:
     instances: ClassVar[list] = []
 
     def __init__(self, task=None, name=None, framework=None, tags=None, **kwargs):
+        self.id = "model-fake-456"
         self.task = task
         self.name = name
         self.framework = framework
@@ -124,6 +126,15 @@ def test_resumo_do_campeao_e_publicado_no_modelo(modelo_fake):
     assert {t for t, _, _, _ in modelo.scalars} == {
         clearml_tracking.CHAMPION_SCALARS_TITLE
     }
+
+
+def test_id_da_versao_do_modelo_e_registrado(modelo_fake, capsys):
+    clearml_tracking.log_final_model_to_clearml(
+        params=_params(), metrics=_metricas(), model_path=modelo_fake
+    )
+    # O ID da versão no Registry é impresso para rastreabilidade (linhagem Task→Model).
+    saida = capsys.readouterr().out
+    assert "model_id=model-fake-456" in saida
 
 
 def test_detalhes_completos_permanecem_na_task(modelo_fake):

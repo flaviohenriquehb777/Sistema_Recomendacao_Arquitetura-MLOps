@@ -337,6 +337,8 @@ A publicação é dividida para não duplicar detalhe onde ele não agrega:
 
 O modelo também recebe **metadados de rastreabilidade** (`OutputModel.set_metadata`): `base`, `top_k`, `seed`, `alpha`, `artifact_version` (SHA-256 curto do `.keras`), `commit` (SHA curto do git), `holdout` e `eval_set`. Assim, cada versão do modelo é autoexplicativa.
 
+> **Nota de reprodutibilidade.** O resumo em **MODELS → SCALARS** é reavaliado no *runner* do CI (GitHub Actions) a partir do **modelo congelado**. Em uma base minúscula e repleta de empates como a `sc_base_01`, a microarquitetura da CPU pode deslocar as métricas na **última casa decimal** (≈ 0,0003) — o *runner* expõe AVX512F/AVX512_VNNI, enquanto a máquina de referência local usa AVX2. Isso **não altera a conclusão** (ganho de NDCG sobre os mais-populares mantém-se `0,0000`). Os valores da seção [Resultados](#resultados-base-real-sc_base_01) refletem o run de referência local e permanecem a **fonte auditada**; o número publicado no Registry documenta a execução no CI. O ID da versão (`model_id`) é impresso no log do workflow para fechar a linhagem Task → Model.
+
 #### Política de versionamento do campeão
 - **Cada execução cria UMA única versão imutável** do modelo — nunca reutilizamos `base_model_id`, então modelos publicados não são sobrescritos.
 - A versão promovida a campeão ativo recebe a tag **`champion`** (mais `base:<...>` e `k:<...>`), o que a torna localizável na família de modelos.
