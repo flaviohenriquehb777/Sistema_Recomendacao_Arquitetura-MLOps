@@ -304,6 +304,8 @@ As três colunas convergem: **categoria e subcategoria** concentram a informaç�
 ### uv — ambiente reprodutível
 O `pyproject.toml` é a **fonte única** do ambiente; o `uv.lock` fixa todas as versões resolvidas (reprodutibilidade total) e o `requirements.txt` é **exportado** do lock para compatibilidade com ferramentas legadas.
 
+As dependências são separadas em **runtime** (`dependencies`: núcleo de dados/modelagem, TensorFlow e o serviço de inferência) e **desenvolvimento** (`[dependency-groups].dev`: testes, lint, notebooks e MLOps — DVC/ClearML/MLflow). A imagem Docker de inferência instala **apenas o runtime** (`uv sync --frozen --no-dev`), ficando enxuta; o CI e o ambiente local usam o grupo completo.
+
 ### DVC + ClearML — versionamento de dados e artefatos
 O **pipeline** é declarado em `dvc.yaml` com sete estágios, e os **artefatos** (dados tratados, modelos e relatórios) são versionados como um **ClearML Dataset** — o antigo *remote* remoto do DagsHub foi removido. Sincronize-os com:
 
@@ -337,7 +339,7 @@ A publicação é dividida para não duplicar detalhe onde ele não agrega:
 
 O modelo também recebe **metadados de rastreabilidade** (`OutputModel.set_metadata`): `base`, `top_k`, `seed`, `alpha`, `artifact_version` (SHA-256 curto do `.keras`), `commit` (SHA curto do git), `holdout` e `eval_set`. Assim, cada versão do modelo é autoexplicativa.
 
-> **Nota de reprodutibilidade.** O resumo em **MODELS → SCALARS** é reavaliado no *runner* do CI (GitHub Actions) a partir do **modelo congelado**. Em uma base minúscula e repleta de empates como a `sc_base_01`, a microarquitetura da CPU pode deslocar as métricas na **última casa decimal** (≈ 0,0003) — o *runner* expõe AVX512F/AVX512_VNNI, enquanto a máquina de referência local usa AVX2. Isso **não altera a conclusão** (ganho de NDCG sobre os mais-populares mantém-se `0,0000`). Os valores da seção [Resultados](#resultados-base-real-sc_base_01) refletem o run de referência local e permanecem a **fonte auditada**; o número publicado no Registry documenta a execução no CI. O ID da versão (`model_id`) é impresso no log do workflow para fechar a linhagem Task → Model.
+> **Nota de reprodutibilidade.** O resumo em **MODELS → SCALARS** é reavaliado no *runner* do CI (GitHub Actions) a partir do **modelo congelado**. Em uma base minúscula e repleta de empates como a `sc_base_01`, o não-determinismo de ponto flutuante da avaliação pode deslocar as métricas na **última casa decimal** (≈ 0,0003). A variação é **ocasional, não um deslocamento fixo da CPU**: execuções do *runner* já reproduziram **exatamente** os valores de referência (`ndcg@7 = 0,0027`) e, em outras, diferiram na última casa. Isso **não altera a conclusão** (ganho de NDCG sobre os mais-populares mantém-se `0,0000`). Os valores da seção [Resultados](#resultados-base-real-sc_base_01) refletem o run de referência local e permanecem a **fonte auditada**; o número publicado no Registry documenta a execução no CI. O ID da versão (`model_id`) é impresso no log do workflow para fechar a linhagem Task → Model.
 
 #### Política de versionamento do campeão
 - **Cada execução cria UMA única versão imutável** do modelo — nunca reutilizamos `base_model_id`, então modelos publicados não são sobrescritos.

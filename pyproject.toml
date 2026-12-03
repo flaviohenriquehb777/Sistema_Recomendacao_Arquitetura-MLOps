@@ -40,8 +40,10 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 
-# Dependências: as críticas ficam fixadas (==) para casar com os artefatos salvos
-# em `models/`; o restante usa faixa mínima e é congelado no uv.lock.
+# Dependências de EXECUÇÃO (runtime): núcleo de dados/modelagem, deep learning e o
+# serviço de inferência. As ferramentas de desenvolvimento, testes, notebooks e
+# MLOps ficam em [dependency-groups].dev e são EXCLUÍDAS da imagem Docker.
+# As críticas ficam fixadas (==) para casar com os artefatos salvos em `models/`.
 dependencies = [
     # --- Núcleo de dados e modelagem ---
     "numpy==1.26.4",
@@ -59,17 +61,31 @@ dependencies = [
     # keras 3.9.0 é a versão com que os modelos `.keras` foram salvos.
     "tensorflow==2.19.0",
     "keras==3.9.0",
-    # --- Visualização e explicabilidade ---
-    "matplotlib>=3.8,<3.11",
-    "seaborn>=0.13",
+    # --- Explicabilidade no runtime: o serviço (serving/) usa SHAP, cujo import
+    #     traz matplotlib, IPython e tqdm — por isso eles permanecem aqui. ---
     "shap>=0.46",
-    "reportlab>=4.0",
+    "matplotlib>=3.8,<3.11",
     # --- Serviço de inferência (API REST) ---
     # Já resolvidos como dependências transitivas no lock; promovidos a
     # primeira classe por causa do serviço em `serving/`.
     "fastapi>=0.115",
     "httpx2>=2.16.2",
     "uvicorn>=0.30",
+    # --- Utilitários de runtime ---
+    "tqdm>=4.66",
+    "python-dotenv>=1.0",
+    # Venvs do uv não trazem setuptools; algumas libs ainda importam pkg_resources.
+    "setuptools>=69",
+]
+
+[dependency-groups]
+# Ferramentas de DESENVOLVIMENTO: instaladas por `uv sync` (grupo padrão) no CI e
+# no ambiente local, mas EXCLUÍDAS da imagem Docker (`uv sync --no-dev`), que só
+# serve inferência.
+dev = [
+    # --- Visualização e relatórios (fora do runtime de inferência) ---
+    "seaborn>=0.13",
+    "reportlab>=4.0",
     # --- MLOps: versionamento de dados (DVC) e rastreamento (ClearML/MLflow) ---
     # dvc < 3.66 importa o privado `pathspec._DIR_MARK`, removido no pathspec >= 1.0.
     "dvc>=3.66",
@@ -88,11 +104,6 @@ dependencies = [
     "jupyter>=1.0",
     "ipykernel>=6.29",
     "nbconvert>=7.16",
-    # --- Utilitários ---
-    "tqdm>=4.66",
-    "python-dotenv>=1.0",
-    # Venvs do uv não trazem setuptools; algumas libs ainda importam pkg_resources.
-    "setuptools>=69",
 ]
 
 [tool.uv]
