@@ -31,7 +31,6 @@ from src.config.model_utils import (
     build_item_catalog,
     evaluate_hybrid,
     evaluate_most_popular,
-    evaluate_random_baseline,
     evaluate_ranking,
     train_validation_test_split,
 )
@@ -94,20 +93,18 @@ def main() -> None:
     metricas_populares = evaluate_most_popular(
         test_pairs, train_pairs, num_produtos, k=TOP_K
     )
-    metricas_aleatorio = evaluate_random_baseline(
-        test_pairs, train_pairs, num_produtos, k=TOP_K
-    )
 
     ganho_pop = (
         metricas_hybrid[f"ndcg@{TOP_K}"] / metricas_populares[f"ndcg@{TOP_K}"] - 1
     )
 
+    # Mesmo conjunto de métricas registrado pelo treino (exceto os campos que só
+    # existem durante o treino — `val_ndcg` e `epocas_treinadas`).
     metricas_log = {
         **metricas_hybrid,
         "alpha": alpha,
         "ndcg_neumf_puro": metricas_modelo[f"ndcg@{TOP_K}"],
         "ndcg_baseline_populares": metricas_populares[f"ndcg@{TOP_K}"],
-        "ndcg_baseline_aleatorio": metricas_aleatorio[f"ndcg@{TOP_K}"],
         "ganho_ndcg_sobre_populares": float(ganho_pop),
     }
     params_log = {"base": "sc_base_01", "seed": RANDOM_SEED, "top_k": TOP_K}

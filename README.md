@@ -332,7 +332,7 @@ A publicação é dividida para não duplicar detalhe onde ele não agrega:
 
 | Local | Conteúdo | Papel |
 |:--|:--|:--|
-| **TASKS → SCALARS** (`title="metricas"`) | Conjunto **completo**: métricas do híbrido no teste, NeuMF puro e baselines (mais-populares, aleatório), além de `alpha`, `val_ndcg`, épocas etc. | Detalhe, comparações e **histórico** de execuções |
+| **TASKS → SCALARS** (`title="metricas"`) | Conjunto **completo**: métricas do híbrido no teste, NeuMF puro e baseline mais-populares, além de `alpha`, `val_ndcg`, épocas etc. | Detalhe, comparações e **histórico** de execuções |
 | **MODELS → SCALARS** (`title="teste (holdout leave-last-out)"`) | **Resumo enxuto do campeão**: `ndcg@7`, `hit_rate@7`, `map@7`, `ganho_ndcg_sobre_populares` | Resultado de negócio fixado ao artefato publicado |
 
 O modelo também recebe **metadados de rastreabilidade** (`OutputModel.set_metadata`): `base`, `top_k`, `seed`, `alpha`, `artifact_version` (SHA-256 curto do `.keras`), `commit` (SHA curto do git), `holdout` e `eval_set`. Assim, cada versão do modelo é autoexplicativa.
