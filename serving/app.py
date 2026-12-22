@@ -14,10 +14,11 @@ Execução local::
 from __future__ import annotations
 
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 
 from serving.schemas import HealthResponse, RecommendRequest, RecommendResponse
 from serving.service import RecommenderService
@@ -52,7 +53,15 @@ def create_app(service: RecommenderService | None = None) -> FastAPI:
             app.state.service = service
         else:
             try:
-                app.state.service = RecommenderService.load()
+                variante = os.getenv("MODEL_VARIANT", "principal")
+                if variante == "principal":
+                    from serving.escala import ServicoEscala
+
+                    app.state.service = ServicoEscala.load()
+                elif variante == "baseline":
+                    app.state.service = RecommenderService.load()
+                else:
+                    raise ValueError(f"MODEL_VARIANT inválida: {variante}")
                 logger.info("Artefatos do recomendador carregados com sucesso.")
             except Exception:
                 logger.exception(
@@ -64,18 +73,18 @@ def create_app(service: RecommenderService | None = None) -> FastAPI:
     app = FastAPI(
         title="Sistema de Recomendação — Serviço de Inferência",
         description=(
-            "API de referência para o recomendador híbrido popularity-first (NeuMF). "
-            "O serviço é agnóstico de base: a base servida é declarada em DATA_PATH "
-            "(ex.: sc_base_01) e seu papel em MODEL_VARIANT (baseline ou principal)."
+            "Ranking pelo pacote de escala aprovado (principal) ou pelo "
+            "baseline NeuMF em ambiente explicitamente configurado."
         ),
         version="1.0.0",
         lifespan=lifespan,
     )
 
     @app.get("/health", response_model=HealthResponse, tags=["infra"])
-    def health() -> HealthResponse:
+    def health(response: Response) -> HealthResponse:
         svc = getattr(app.state, "service", None)
         if svc is None:
+            response.status_code = 503
             return HealthResponse(status="unavailable", model_loaded=False)
         return HealthResponse(
             status="ok",
@@ -85,6 +94,7 @@ def create_app(service: RecommenderService | None = None) -> FastAPI:
             num_products=svc.num_products,
             num_customers=svc.num_customers,
             alpha=svc.alpha,
+            algoritmo=getattr(svc, "algoritmo", "neumf_popularity_first"),
         )
 
     @app.post("/recommend", response_model=RecommendResponse, tags=["recomendação"])

@@ -115,3 +115,5 @@ stages:
     metrics:
       - report/benchmark_sc_base_04_metricas.json:
           cache: false
+    outs:
+      - models/best_model_escala.joblib

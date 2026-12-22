@@ -57,9 +57,16 @@ class RecommendResponse(BaseModel):
     alpha: float = Field(
         description="Peso do sinal personalizado do NeuMF no score híbrido."
     )
-    ranking_mode: Literal["popularity", "hybrid"] = Field(
-        description="Estratégia ativa: popularidade pura ou combinação com NeuMF."
-    )
+    ranking_mode: Literal[
+        "popularity",
+        "hybrid",
+        "als",
+        "item_knn",
+        "mais_populares",
+        "recencia",
+        "hibrido_popularity_first",
+        "hibrido_knn_als",
+    ] = Field(description="Algoritmo que ordenou os produtos nesta resposta.")
     top_k: int
     base_value: float | None = Field(
         default=None,
@@ -72,6 +79,7 @@ class HealthResponse(BaseModel):
     """Estado do serviço e dos artefatos carregados."""
 
     status: str
+    algoritmo: str | None = None
     model_loaded: bool
     base_code: str = Field(
         default="desconhecida",

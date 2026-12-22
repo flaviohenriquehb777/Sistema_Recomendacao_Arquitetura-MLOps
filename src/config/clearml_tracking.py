@@ -104,7 +104,8 @@ def setup_clearml(task_name: str, project_name: str | None = None):
     try:
         from clearml import Task
 
-        task = Task.init(project_name=nome_projeto, task_name=task_name)
+        task = Task.init(project_name=nome_projeto, task_name=task_name, output_uri=True,
+                         reuse_last_task_id=False, auto_connect_frameworks=False)
         print(f"ClearML configurado | Projeto: {nome_projeto} | Task: {task_name} ({task.id})")
         return task
     except Exception as e:
@@ -112,7 +113,7 @@ def setup_clearml(task_name: str, project_name: str | None = None):
         return None
 
 
-def _register_model(task, model_path, model_name: str, tags=None):
+def _register_model(task, model_path, model_name: str, tags=None, framework="TensorFlow"):
     """
     Registra o modelo no Model Registry do ClearML (``OutputModel``).
 
@@ -132,9 +133,11 @@ def _register_model(task, model_path, model_name: str, tags=None):
     try:
         shutil.copy2(origem, copia)
         output_model = OutputModel(
-            task=task, name=model_name, framework="TensorFlow", tags=list(tags or [])
+            task=task, name=model_name, framework=framework, tags=list(tags or [])
         )
-        output_model.update_weights(weights_filename=str(copia))
+        uri = output_model.update_weights(weights_filename=str(copia), async_enable=False)
+        if not uri or not str(uri).startswith(("https://", "s3://", "gs://", "azure://")):
+            raise RuntimeError("O Registry não confirmou um destino remoto para os pesos.")
         return output_model
     finally:
         # Descarta a cópia temporária (e a pasta) após o upload.
@@ -237,7 +240,9 @@ def log_final_model_to_clearml(
                 task.upload_artifact(name=arquivo.name, artifact_object=str(arquivo))
 
         # 4) Modelo no Model Registry + resumo enxuto do campeão (MODELS → SCALARS).
-        if model_path is not None and Path(model_path).exists():
+        if model_path is not None:
+            if not Path(model_path).is_file():
+                raise FileNotFoundError(model_path)
             base = (params or {}).get("base")
             top_k = (params or {}).get("top_k")
             tags = [CHAMPION_TAG]

@@ -132,9 +132,7 @@ def main() -> None:
     if task_id:
         print(f"\nPublicado no ClearML. Task ID: {task_id}")
     else:
-        print(
-            "\nPublicação no ClearML indisponível (sem credenciais). Nada foi enviado."
-        )
+        raise SystemExit("Registro não confirmado. Consulte o erro acima antes de repetir.")
 
 
 if __name__ == "__main__":

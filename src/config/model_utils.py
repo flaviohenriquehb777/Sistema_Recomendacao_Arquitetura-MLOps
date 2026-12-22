@@ -114,28 +114,31 @@ def train_validation_test_split(
     com menos de 3 itens distintos são descartados (não há histórico para
     treinar nem itens para validar/testar).
 
+    A divisão é uma função **determinística do conteúdo**: a ordenação usa
+    ``(_ordem, cliente, produto)`` e ordenação estável. Como a data de venda tem
+    granularidade de dia, há muitos empates; ordenar apenas por data deixaria a
+    escolha do "último item" a cargo da ordem física das linhas, e permutar as
+    linhas do arquivo mudaria o conjunto de teste (medido: 229 dos 776 alvos em
+    ``sc_base_01``). Com o desempate explícito, permutar as linhas não altera
+    nada — é o que o teste ``test_split_nao_depende_da_ordem_fisica`` verifica.
+
     Returns:
         (train, val, test) como DataFrames com colunas ``c`` (cliente
         codificado) e ``p`` (produto codificado).
     """
     d = df[[customer_col, product_col]].copy()
-    if date_col in df.columns:
-        d["_ordem"] = (
-            pd.to_datetime(df[date_col], dayfirst=True, errors="coerce")
-            .astype("int64")
-            .to_numpy()
-        )
-    else:
-        d["_ordem"] = np.arange(len(d), dtype="int64")
+    datas = pd.to_datetime(df[date_col], dayfirst=True, errors="raise")
+    if datas.isna().any():
+        raise ValueError("O holdout temporal exige datas válidas em todas as interações.")
+    d["_ordem"] = datas
 
     d["c"] = customer_encoder.transform(d[customer_col]).astype("int64")
     d["p"] = product_encoder.transform(d[product_col]).astype("int64")
 
     # Interação mais recente de cada par (cliente, produto).
     pares = (
-        d.sort_values("_ordem")
+        d.sort_values(["_ordem", "c", "p"])
         .drop_duplicates(subset=["c", "p"], keep="last")
-        .sort_values("_ordem")
     )
     # 0 = último item -> teste; 1 = penúltimo -> validação; >1 -> treino.
     pares["_rank"] = pares.groupby("c").cumcount(ascending=False)
@@ -412,17 +415,46 @@ def score_catalog(
     return scores.reshape(len(customers), num_products)
 
 
-def _rank_top_k(scores: np.ndarray, excluded: Iterable[int], k: int) -> list[int]:
-    """Retorna os índices dos top-k itens, ignorando os itens excluídos (já vistos)."""
-    scores = scores.copy()
-    excluded = list(excluded)
-    if excluded:
-        scores[excluded] = -np.inf
-    k = min(k, int(np.isfinite(scores).sum()))
+def top_k_indices(scores: np.ndarray, excluded: Iterable[int], k: int) -> np.ndarray:
+    """
+    Top-k itens por score decrescente, com desempate **determinístico pelo índice
+    do item** (menor índice primeiro).
+
+    A seleção é feita em O(n): acha-se o valor de corte, incluímos todos os itens
+    estritamente acima dele e preenchemos o restante com os empatados de MENOR
+    índice (ordem já crescente). O número de itens assim selecionados é ≤ k, de
+    modo que ordená-los no fim tem custo desprezível.
+
+    Args:
+        scores: vetor de scores (maior = mais relevante).
+        excluded: índices que nunca podem ser recomendados (itens já vistos).
+        k: tamanho da lista.
+
+    Returns:
+        ``np.ndarray`` de índices, na ordem de ranking; vazio se não houver
+        candidato elegível.
+    """
+    scores = np.asarray(scores, dtype="float64")
+    elegiveis = scores.copy()
+    elegiveis[~np.isfinite(elegiveis)] = -np.inf
+    elegiveis[np.fromiter(excluded, dtype=np.int64)] = -np.inf
+    k = min(int(k), int(np.isfinite(elegiveis).sum()))
     if k <= 0:
-        return []
-    candidatos = np.argpartition(-scores, k - 1)[:k]
-    return candidatos[np.argsort(-scores[candidatos])].tolist()
+        return np.empty(0, dtype=np.int64)
+
+    limite = elegiveis[np.argpartition(-elegiveis, k - 1)[k - 1]]
+    acima = np.flatnonzero(elegiveis > limite)
+    empatados = np.flatnonzero(elegiveis == limite)
+    faltam = k - acima.size
+    selecionados = (
+        np.concatenate([acima, empatados[:faltam]]) if faltam > 0 else acima
+    )
+    return selecionados[np.lexsort((selecionados, -elegiveis[selecionados]))]
+
+
+def _rank_top_k(scores: np.ndarray, excluded: Iterable[int], k: int) -> list[int]:
+    """Versão em lista de ``top_k_indices`` (mantida para o serving)."""
+    return top_k_indices(scores, excluded, k).tolist()
 
 
 def _dcg(relevancias: Sequence[float]) -> float:
@@ -751,10 +783,13 @@ def recommend_products(
     try:
         customer_id = int(customer_encoder.transform([customer_name])[0])
     except ValueError:
-        popularidade = df[product_col].value_counts().head(top_k)
-        recomendados = catalogo_produtos[catalogo_produtos[product_col].isin(popularidade.index)].copy()
-        recomendados["score"] = recomendados[product_col].map(popularidade).astype(float)
-        recomendados = recomendados.sort_values("score", ascending=False).head(top_k)
+        prior = popularity if popularity is not None else np.bincount(
+            product_encoder.transform(df[product_col]), minlength=len(product_encoder.classes_)
+        )
+        indices = top_k_indices(prior, (), top_k)
+        produtos = product_encoder.inverse_transform(indices)
+        recomendados = catalogo_produtos.set_index(product_col).loc[produtos].reset_index()
+        recomendados["score"] = np.asarray(prior)[indices].astype(float)
         recomendados.insert(0, "ranking", range(1, len(recomendados) + 1))
         return recomendados.reset_index(drop=True)
 

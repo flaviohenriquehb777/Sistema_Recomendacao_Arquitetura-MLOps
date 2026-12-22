@@ -43,7 +43,8 @@ class _FakeTask:
         _FakeTask.instances.append(self)
 
     @classmethod
-    def init(cls, project_name=None, task_name=None):
+    def init(cls, project_name=None, task_name=None, **kwargs):
+        assert kwargs["output_uri"] is True
         cls.init_calls.append((project_name, task_name))
         return cls(project_name=project_name, task_name=task_name)
 
@@ -74,8 +75,10 @@ class _FakeOutputModel:
         self.base_model_id = kwargs.get("base_model_id")
         _FakeOutputModel.instances.append(self)
 
-    def update_weights(self, weights_filename):
+    def update_weights(self, weights_filename, async_enable):
+        assert async_enable is False
         self.weights = weights_filename
+        return "https://files.example.invalid/modelo"
 
     def report_scalar(self, title, series, value, iteration):
         self.scalars.append((title, series, value, iteration))

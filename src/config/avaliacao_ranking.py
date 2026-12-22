@@ -32,7 +32,7 @@ from typing import Any
 import numpy as np
 from scipy import sparse
 
-from src.config.model_utils import RANDOM_SEED, TOP_K
+from src.config.model_utils import RANDOM_SEED, TOP_K, top_k_indices
 
 # Tamanho de bloco ao pedir scores ao modelo/baseline (limita o pico de memória:
 # bloco x n_itens floats). 128 x 207k floats ~ 212 MB em float64.
@@ -48,14 +48,7 @@ def _topk_com_exclusao(
     scores: np.ndarray, excluidos: Sequence[int], k: int
 ) -> np.ndarray:
     """Índices dos top-k itens, ignorando os itens já vistos, em ordem de score."""
-    scores = np.asarray(scores, dtype="float64")
-    if len(excluidos):
-        scores[np.asarray(list(excluidos), dtype=np.int64)] = -np.inf
-    k = min(k, int(np.isfinite(scores).sum()))
-    if k <= 0:
-        return np.empty(0, dtype=np.int64)
-    candidatos = np.argpartition(-scores, k - 1)[:k]
-    return candidatos[np.argsort(-scores[candidatos], kind="stable")]
+    return top_k_indices(scores, excluidos, k)
 
 
 def _ndcg(relevancias: np.ndarray) -> float:
@@ -131,14 +124,15 @@ def _metricas_catalogo(
     itens_distintos: set[int] = set()
     novidades: list[float] = []
     diversidades: list[float] = []
+    max_categorias = min(k, np.unique(categorias_por_item).size) if categorias_por_item is not None else 0
     for lista in recomendacoes:
         if lista.size == 0:
             continue
         itens_distintos.update(lista.tolist())
         novidades.append(float(np.mean(-np.log2(prob[lista]))))
-        if categorias_por_item is not None:
+        if max_categorias:
             categorias = np.unique(categorias_por_item[lista])
-            diversidades.append(categorias.size / min(k, np.unique(categorias_por_item).size))
+            diversidades.append(categorias.size / max_categorias)
 
     return {
         "cobertura_catalogo": len(itens_distintos) / n_itens if n_itens else 0.0,
@@ -180,7 +174,7 @@ def treinar_item_knn(
     colunas = coocorrencia.col[mascara_positiva]
     valores = valores[mascara_positiva]
 
-    ordem = np.lexsort((-valores, linhas))
+    ordem = np.lexsort((colunas, -valores, linhas))
     linhas_ord = linhas[ordem]
     _, inicio, contagens_por_linha = np.unique(
         linhas_ord, return_index=True, return_counts=True

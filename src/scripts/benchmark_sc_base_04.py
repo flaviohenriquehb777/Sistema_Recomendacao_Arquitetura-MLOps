@@ -61,6 +61,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import joblib
 import numpy as np
 import pandas as pd
 from scipy import sparse
@@ -74,7 +75,7 @@ from src.config.avaliacao_ranking import (
     treinar_item_knn,
 )
 from src.config.model_utils import RANDOM_SEED
-from src.config.paths import REPORTS_DIR, SC_BASE_04_DIR
+from src.config.paths import MODELS_DIR, REPORTS_DIR, SC_BASE_04_DIR
 
 # ---------------------------------------------------------------------------
 # Filtros de tratabilidade (declarados no relatório de saída)
@@ -199,7 +200,7 @@ def _evento_por_usuario(
         ``(usuarios_unicos, item_teste, item_validacao)`` — alinhados;
         ``item_validacao`` vale ``-1`` quando o usuário tem um único evento.
     """
-    ordem = np.lexsort((tempos, usuarios))
+    ordem = np.lexsort((produtos, tempos, usuarios))
     usuarios_ord = usuarios[ordem]
     produtos_ord = produtos[ordem]
 
@@ -210,8 +211,16 @@ def _evento_por_usuario(
     item_teste = produtos_ord[idx_ultimo]
 
     item_validacao = np.full(unicos.size, -1, dtype="int64")
-    tem_anterior = contagem >= 2
-    item_validacao[tem_anterior] = produtos_ord[idx_ultimo[tem_anterior] - 1]
+    # Fim de cada sequência de produtos iguais, exceto a última de cada usuário.
+    trocas = np.flatnonzero(
+        (usuarios_ord[:-1] == usuarios_ord[1:]) & (produtos_ord[:-1] != produtos_ord[1:])
+    )
+    pos = np.searchsorted(trocas, idx_ultimo) - 1
+    validos = (pos >= 0)
+    candidatos = np.flatnonzero(validos)
+    anteriores = trocas[pos[candidatos]]
+    ok = anteriores >= inicio[candidatos]
+    item_validacao[candidatos[ok]] = produtos_ord[anteriores[ok]]
     return unicos, item_teste, item_validacao
 
 
@@ -232,26 +241,21 @@ def _montar_coorte(
     Ordem dos filtros: item por volume → usuário por nº de itens → amostra
     determinística → exigência de que o item de teste sobreviva aos filtros.
     """
-    # 1) Catálogo candidato: itens com volume mínimo (medido na base completa).
-    itens_unicos, cont_item = np.unique(produtos, return_counts=True)
-    mantido_item = cont_item >= MIN_EVENTOS_ITEM
-    pos_global = np.searchsorted(itens_unicos, produtos)
-    evento_item_mantido = mantido_item[pos_global]
-
-    # 2) Remove o evento de teste do treino (leave-last-out).
+    # Cada usuário reserva dois produtos distintos, incluindo todas as repetições.
     pos_usuario = np.searchsorted(usuarios_unicos, usuarios)
-    teste_do_evento = item_teste[pos_usuario]
-    evento_eh_teste = produtos == teste_do_evento
-    mascara_treino = evento_item_mantido & ~evento_eh_teste
+    mascara_treino = (produtos != item_teste[pos_usuario]) & (produtos != item_validacao[pos_usuario])
+    del pos_usuario
+    itens_unicos, cont_item = np.unique(produtos[mascara_treino], return_counts=True)
+    mascara_treino &= np.isin(produtos, itens_unicos[cont_item >= MIN_EVENTOS_ITEM])
 
     usuarios_treino = usuarios[mascara_treino]
     itens_treino = produtos[mascara_treino]
     tempos_treino = tempos[mascara_treino]
 
     # 3) Estados por usuário (nº de itens no treino) e universo final de itens.
-    usuarios_treino_unicos, contagem_usuario = np.unique(
-        usuarios_treino, return_counts=True
-    )
+    pares = pd.DataFrame({"u": usuarios_treino, "p": itens_treino}, copy=False).drop_duplicates()
+    usuarios_treino_unicos, contagem_usuario = np.unique(pares["u"], return_counts=True)
+    del pares
     itens_treino_unicos = np.unique(itens_treino)
 
     elegivel = contagem_usuario >= MIN_ITENS_USUARIO
@@ -262,13 +266,15 @@ def _montar_coorte(
     validacao_eleg = item_validacao[pos_eleg]
 
     # 4) O item de teste precisa existir no catálogo final (senão não há alvo).
-    sobrevive = np.isin(teste_eleg, itens_treino_unicos)
+    sobrevive = np.isin(teste_eleg, itens_treino_unicos) & np.isin(validacao_eleg, itens_treino_unicos)
     usuarios_elegiveis = usuarios_elegiveis[sobrevive]
     teste_eleg = teste_eleg[sobrevive]
     validacao_eleg = validacao_eleg[sobrevive]
 
     # 5) Amostra determinística de usuários (tratabilidade).
     total_elegiveis = int(usuarios_elegiveis.size)
+    if not total_elegiveis:
+        raise ValueError("Coorte vazia após separar os alvos e filtrar o catálogo.")
     if usuarios_elegiveis.size > MAX_USUARIOS:
         rng = np.random.default_rng(RANDOM_SEED)
         escolha = np.sort(rng.permutation(usuarios_elegiveis.size)[:MAX_USUARIOS])
@@ -321,6 +327,7 @@ def _montar_coorte(
             relevantes_validacao[i] = {codigo}
 
     return {
+        "usuarios_coorte": usuarios_coorte,
         "matriz_treino": matriz,
         "vistos": vistos,
         "relevantes": relevantes,
@@ -597,6 +604,19 @@ def main() -> None:
         beta,
     )
 
+    usuarios_val = np.array(sorted(dados["relevantes_validacao"])[:USUARIOS_ALFA])
+    selecao = {
+        nome: avaliar_scorer(
+            scorer, usuarios_val, dados["vistos"], dados["relevantes_validacao"],
+            n_itens, popularidade, k=K, n_boot=1,
+        )[f"ndcg@{K}"]
+        for nome, scorer in scorers.items() if nome != "aleatorio"
+    }
+    vencedor = max(selecao, key=selecao.get)
+    vistos_treino = dados["vistos"]
+    dados["vistos"] = {
+        i: vistos | dados["relevantes_validacao"][i] for i, vistos in vistos_treino.items()
+    }
     print("\n[6/6] Avaliando na coorte de teste (ranking do catálogo completo) ...")
     metricas = {
         nome: _avaliar(nome, scorer, dados, popularidade, categorias_por_item)
@@ -626,7 +646,7 @@ def main() -> None:
             "itens_catalogo": int(dados["n_itens"]),
         },
         "protocolo": {
-            "split": "leave-last-out (último evento = teste; penúltimo = validação)",
+            "split": "v2: dois últimos produtos distintos por usuário; empate por ID; validação excluída dos candidatos de teste",
             "candidatos": "catálogo completo, com exclusão dos itens vistos",
             "feedback": "implícito binário (todos os tipos de evento)",
             "k": K,
@@ -643,6 +663,8 @@ def main() -> None:
             "historico_pesos_validacao": historico_pesos,
         },
         "metricas": metricas,
+        "selecionado_na_validacao": vencedor,
+        "ndcg_validacao": selecao,
         "comparacao": {
             "melhor_baseline_ndcg": melhor_baseline,
             "ganho_hibrido_sobre_melhor_baseline": (
@@ -664,6 +686,17 @@ def main() -> None:
         ],
     }
 
+    pacote = {
+        "versao": 2, "algoritmo": vencedor, "k": K, "usuarios": dados["usuarios_coorte"],
+        "itens": itens_catalogo, "categorias": categorias_por_item, "matriz": matriz,
+        "validacao": np.array([next(iter(dados["relevantes_validacao"][i])) for i in range(matriz.shape[0])]),
+        "teste": np.array([next(iter(dados["relevantes"][i])) for i in range(matriz.shape[0])]),
+        "popularidade": popularidade, "recencia": recencia, "alpha": alpha_sem_knn if vencedor == "hibrido_popularity_first" else alpha,
+        "beta": beta, "metricas": {k: metricas[vencedor][k] for k in ("ndcg@10", "hit_rate@10", "map@10")},
+        "similaridade": similaridade if vencedor in {"item_knn", "hibrido_knn_als"} else None,
+        "fatores": (fatores_usuarios, fatores_itens) if vencedor in {"als", "hibrido_popularity_first", "hibrido_knn_als"} else None,
+    }
+    joblib.dump(pacote, MODELS_DIR / "best_model_escala.joblib", compress=3)
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     caminho = REPORTS_DIR / "benchmark_sc_base_04_metricas.json"
     caminho.write_text(

@@ -16,6 +16,8 @@ voltou "up to date".
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import shutil
 import tempfile
 from pathlib import Path
@@ -41,20 +43,12 @@ def upload(project_name: str) -> None:
     """Publica os artefatos do DVC como um novo Dataset do ClearML."""
     from clearml import Dataset
 
+    arquivos = _arquivos(PROJECT_ROOT)
+    manifesto = {nome: _identidade(caminho) for nome, caminho in arquivos.items()}
     dataset = Dataset.create(dataset_name=DATASET_NAME, dataset_project=project_name)
     enviados = 0
-    for rel in ARTEFATOS:
-        caminho = PROJECT_ROOT / rel
-        if not caminho.exists():
-            print(f"[aviso] Ignorado (ausente no workspace): {rel}")
-            continue
-        if caminho.is_dir():
-            # DIRETÓRIO: `dataset_path` = caminho relativo COMPLETO da pasta.
-            dataset.add_files(path=str(caminho), dataset_path=rel)
-        else:
-            # ARQUIVO: `dataset_path` = APENAS o diretório pai (não o nome do
-            # arquivo) — caso contrário o ClearML duplica o nome no destino.
-            dataset.add_files(path=str(caminho), dataset_path=str(Path(rel).parent.as_posix()))
+    for rel, caminho in arquivos.items():
+        dataset.add_files(path=str(caminho), dataset_path=Path(rel).parent.as_posix())
         enviados += 1
         print(f"Adicionado: {rel}")
 
@@ -63,14 +57,49 @@ def upload(project_name: str) -> None:
 
     dataset.upload()
     dataset.finalize()
+    _gravar_referencia(dataset.id, manifesto)
     print(f"Dataset '{DATASET_NAME}' publicado no projeto '{project_name}' ({enviados} artefatos).")
 
 
+REFERENCIA = PROJECT_ROOT / "release-dataset.json"
+OBRIGATORIOS = (
+    *ARTEFATOS[:3], "models/best_model_recomendacao_otimizado.keras",
+    "models/hybrid_config_otimizado.pkl",
+    *(f"models/{tipo}_encoder_otimizado.pkl" for tipo in ("customer", "product", "category", "subcategory")),
+    "report/benchmark_sc_base_03_metricas.json", "report/benchmark_sc_base_04_metricas.json",
+)
+
+
+def _arquivos(raiz):
+    arquivos = {}
+    for rel in ARTEFATOS:
+        caminho = raiz / rel
+        for arquivo in (caminho.rglob("*") if caminho.is_dir() else [caminho]):
+            if arquivo.is_file() and arquivo.name != "best_model_escala.joblib" and arquivo.suffix in {
+                ".pkl", ".keras", ".csv", ".parquet", ".json", ".png"
+            }:
+                arquivos[arquivo.relative_to(raiz).as_posix()] = arquivo
+    ausentes = set(OBRIGATORIOS) - arquivos.keys()
+    if ausentes:
+        raise ValueError(f"Artefatos obrigatórios ausentes: {sorted(ausentes)}")
+    return arquivos
+
+
+def _identidade(caminho):
+    with caminho.open("rb") as fh:
+        return {"bytes": caminho.stat().st_size, "sha256": hashlib.file_digest(fh, "sha256").hexdigest()}
+
+
+def _gravar_referencia(dataset_id, arquivos):
+    REFERENCIA.write_text(json.dumps({"id": dataset_id, "arquivos": arquivos}, sort_keys=True, indent=2) + "\n", "utf-8")
+
+
 def download(project_name: str) -> None:
-    """Restaura os artefatos do último Dataset do ClearML para o workspace."""
+    """Restaura somente arquivos da versão fixada no Git, após verificar todos."""
     from clearml import Dataset
 
-    dataset = Dataset.get(dataset_project=project_name, dataset_name=DATASET_NAME)
+    referencia = json.loads(REFERENCIA.read_text("utf-8"))
+    dataset = Dataset.get(dataset_id=referencia["id"])
     if dataset is None:
         raise SystemExit(
             f"Dataset '{DATASET_NAME}' não encontrado no projeto '{project_name}'."
@@ -81,21 +110,15 @@ def download(project_name: str) -> None:
     with tempfile.TemporaryDirectory(prefix="clearml_artifacts_") as tmp:
         # Dataset.get_local_copy() não aceita `target_folder`; usamos o mutável.
         local = Path(dataset.get_mutable_local_copy(target_folder=tmp, overwrite=True))
-        restaurados = 0
-        for rel in ARTEFATOS:
-            origem = local / rel
-            if not origem.exists():
-                print(f"[aviso] Ausente no dataset: {rel}")
-                continue
+        arquivos = _arquivos(local)
+        if {rel: _identidade(path) for rel, path in arquivos.items()} != referencia["arquivos"]:
+            raise ValueError("Dataset incompatível com os hashes e tamanhos fixados no Git.")
+        for rel, origem in arquivos.items():
             destino = PROJECT_ROOT / rel
             destino.parent.mkdir(parents=True, exist_ok=True)
-            if origem.is_dir():
-                shutil.copytree(origem, destino, dirs_exist_ok=True)
-            else:
-                shutil.copy2(origem, destino)
-            restaurados += 1
+            shutil.copy2(origem, destino)
             print(f"Restaurado: {rel}")
-    print(f"{restaurados} artefatos restaurados de '{project_name}/{DATASET_NAME}'.")
+    print(f"{len(arquivos)} arquivos verificados: dataset_id={dataset.id}.")
 
 
 def main() -> None:
