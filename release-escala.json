@@ -1,0 +1,18 @@
+{
+  "sha256": "21d22f74e2578a7b91071a2f1e37923249a92a69d3251bce2d67970b63e95c3b",
+  "bytes": 63325419,
+  "metricas": {
+    "ndcg@10": 0.10010688720048602,
+    "map@10": 0.08002626984127027,
+    "hit_rate@10": 0.16582
+  },
+  "algoritmo": "hibrido_knn_als",
+  "protocolo": 2,
+  "commit": "39045b7",
+  "rankings": {
+    "conhecido": "8406ce8ab509844555b6459ed9366e0b1f59bf68319005928867bf4e07816c67",
+    "novo": "0f72aa211e064e41d3e3ff9f4cb5a349c7505984a3211fb12f8a103326f5953f"
+  },
+  "model_id": "1aa69fe005b34ff2a5d4764d54f35896",
+  "task_id": "375af8bda410423ab1e4b5e1c18af671"
+}

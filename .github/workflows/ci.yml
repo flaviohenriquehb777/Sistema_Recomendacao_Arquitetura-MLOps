@@ -33,6 +33,7 @@ jobs:
     # Gera o ~/clearml.conf na RAIZ do HOME (o SDK NÃO lê de ~/.clearml/).
     # Requer os secrets CLEARML_API_ACCESS_KEY e CLEARML_API_SECRET_KEY.
     - name: Configure ClearML
+      if: github.event_name != 'pull_request'
       env:
         CLEARML_API_ACCESS_KEY: ${{ secrets.CLEARML_API_ACCESS_KEY }}
         CLEARML_API_SECRET_KEY: ${{ secrets.CLEARML_API_SECRET_KEY }}
@@ -43,6 +44,7 @@ jobs:
     # Restaura os artefatos versionados (dados, modelos e relatórios) do ClearML.
     # Substitui o antigo `dvc pull` do remote no DagsHub.
     - name: Download artifacts (ClearML)
+      if: github.event_name != 'pull_request'
       run: uv run python -m src.config.sync_clearml_artifacts download
 
     - name: Lint with ruff
@@ -55,7 +57,13 @@ jobs:
       run: uv run black --check serving/ tests/test_api.py
 
     - name: Run tests (pytest)
-      run: uv run python -m pytest tests/ -v --tb=short
+      run: uv run python -m pytest tests/ -v --tb=short -W error
+
+    - name: Reproduzir release em clone limpo
+      if: github.event_name != 'pull_request'
+      env:
+        OPENBLAS_NUM_THREADS: '1'
+      run: uv run --frozen python -m src.scripts.release_escala verificar
 
   validate-structure:
     runs-on: ubuntu-latest
@@ -74,7 +82,7 @@ jobs:
           if [ -d "$dir" ]; then
             echo "✓ Directory $dir exists"
           else
-            echo "⚠ Directory $dir missing"
+            echo "Directory $dir missing" >&2; exit 1
           fi
         done
 
@@ -83,7 +91,7 @@ jobs:
           if [ -f "$file" ]; then
             echo "✓ File $file exists"
           else
-            echo "⚠ File $file missing"
+            echo "File $file missing" >&2; exit 1
           fi
         done
 

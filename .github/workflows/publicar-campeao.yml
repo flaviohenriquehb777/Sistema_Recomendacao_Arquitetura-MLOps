@@ -1,10 +1,8 @@
-name: Publicar campeão no ClearML
+name: Validar campeão publicado e imagem de inferência
 
-# Registro do campeão no ClearML (MODELS → SCALARS) a partir dos artefatos
-# CONGELADOS — não retreina. Reavalia o holdout de teste de forma determinística
-# e publica o resumo no Model Registry (+ detalhe completo na Task).
+# Aceite independente do modelo já publicado. Não retreina nem cria versões.
 #
-# Disparo manual (Actions → "Publicar campeão no ClearML" → Run workflow).
+# Disparo manual pelo mantenedor após atualizar o manifesto.
 # Requer os secrets CLEARML_API_ACCESS_KEY / CLEARML_API_SECRET_KEY.
 on:
   workflow_dispatch:
@@ -36,9 +34,17 @@ jobs:
         printf 'api {\n  api_server: https://api.clear.ml\n  web_server: https://app.clear.ml\n  files_server: https://files.clear.ml\n  credentials {\n    "access_key" = "%s"\n    "secret_key" = "%s"\n  }\n}\n' \
           "${CLEARML_API_ACCESS_KEY}" "${CLEARML_API_SECRET_KEY}" > ~/clearml.conf
 
-    # Restaura os artefatos versionados (dados tratados + modelos) do ClearML.
-    - name: Download artifacts (ClearML)
-      run: uv run python -m src.config.sync_clearml_artifacts download
+    # Exige somente o pacote do modelo, não as bases de treino.
+    - name: Restaurar e verificar a versão aprovada
+      run: uv run --frozen python -m src.scripts.release_escala verificar
 
-    - name: Publish champion to ClearML
-      run: uv run python -m src.scripts.publicar_campeao
+    - name: Confirmar modelo no Registry sem criar duplicata
+      run: uv run --frozen python -c "import json; from clearml import Model; from src.scripts.release_escala import comparar,escalares_remotos; ref=json.load(open('release-escala.json')); modelo=Model(model_id=ref['model_id']); assert modelo.published; comparar(escalares_remotos(modelo.id),ref['metricas']); print('model_id='+modelo.id)"
+
+    - name: Construir imagem e testar inferência sem acesso à rede externa
+      run: |
+        docker build -t recomendador:verificado .
+        cid=$(docker run -d --network none recomendador:verificado)
+        trap 'docker rm -f "$cid" >/dev/null' EXIT
+        timeout 120 bash -c 'until [ "$(docker inspect -f "{{.State.Health.Status}}" "$0")" = healthy ]; do sleep 2; done' "$cid" || { docker logs "$cid"; exit 1; }
+        docker exec "$cid" python -c "import urllib.request as u,json; r=u.Request('http://localhost:8000/recommend',data=json.dumps({'customer_name':'novo','top_k':7}).encode(),headers={'Content-Type':'application/json'}); result=json.load(u.urlopen(r)); assert result['cold_start'] and len(result['recommendations'])==7"

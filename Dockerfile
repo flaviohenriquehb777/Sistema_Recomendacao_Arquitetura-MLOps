@@ -6,11 +6,8 @@
 #   1) builder : resolve o ambiente com uv a partir do lock travado (--frozen);
 #   2) runtime : imagem enxuta (sem uv, sem cache) rodando como usuário não-root.
 #
-# Atenção: os artefatos de modelo e os dados tratados são versionados via DVC
-# (não no git) e armazenados no ClearML Datasets. Rode o download antes do build
-# para que `models/` e `dados/sc_base_01/sc_base_01_tratado.parquet` existam no
-# contexto de build:
-#   python -m src.config.sync_clearml_artifacts download
+# Antes do build, restaure o pacote fixado no Git e valide a inferência:
+#   uv run --frozen python -m src.scripts.release_escala verificar
 #
 #   docker build -t sistema-recomendacao:latest .
 #   docker run --rm -p 8000:8000 sistema-recomendacao:latest
@@ -49,21 +46,21 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # A base servida e o papel do conjunto são explícitos: esta imagem entrega o
-# conjunto de sc_base_01 rotulado como BASELINE (não como modelo principal).
+# vencedor selecionado na validação de sc_base_04, sem credenciais na imagem.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     MODELS_DIR=/app/models \
-    DATA_PATH=/app/dados/sc_base_01/sc_base_01_tratado.parquet \
-    MODEL_VARIANT=baseline
+    OPENBLAS_NUM_THREADS=1 \
+    MODEL_VARIANT=principal
 
 WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
 COPY src/ ./src/
 COPY serving/ ./serving/
-COPY models/ ./models/
-COPY dados/ ./dados/
+COPY models/best_model_escala.joblib ./models/best_model_escala.joblib
+COPY release-escala.json ./
 
 # Usuário não-root.
 RUN useradd --create-home --uid 1000 appuser \

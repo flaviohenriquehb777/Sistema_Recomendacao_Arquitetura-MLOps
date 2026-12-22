@@ -9,16 +9,16 @@ stages:
       size: 2139490
     - path: src/config/auxiliares_ml.py
       hash: md5
-      md5: af07ee17cd2cf6cec594fd22fde7eb69
-      size: 892
+      md5: 26901ca93f8ec0b736072349082eff2b
+      size: 861
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/scripts/preparar_dados.py
       hash: md5
-      md5: dfabb046051f2222a1ea0dcc0250cbf6
-      size: 2695
+      md5: 26f51dadb616165fc7f250374fc97b06
+      size: 2613
     outs:
     - path: dados/sc_base_01/sc_base_01_tratado.parquet
       hash: md5
@@ -33,28 +33,28 @@ stages:
       size: 384970
     - path: src/config/auxiliares_ml.py
       hash: md5
-      md5: af07ee17cd2cf6cec594fd22fde7eb69
-      size: 892
+      md5: 26901ca93f8ec0b736072349082eff2b
+      size: 861
     - path: src/config/mlflow_tracking.py
       hash: md5
-      md5: dc1ee5000533d10ea9487d77bc9db181
-      size: 8799
+      md5: 7befcd06f72fcbdbc37fd71620f0f341
+      size: 8595
     - path: src/config/model_utils.py
       hash: md5
-      md5: 1653165de4a79065bbb5109575b6dd63
-      size: 31323
+      md5: 974bc044107c4c80e6e737332d7498b9
+      size: 32419
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/scripts/otimizacao_modelo.py
       hash: md5
-      md5: d1717685bf8f0b04455ddf1f1b357c79
-      size: 11996
+      md5: 096ac2642c7d7bdb398350bced63e19a
+      size: 11739
     outs:
     - path: models/best_model_recomendacao_otimizado.keras
       hash: md5
-      md5: bf3292978fa1c38941fbd254c99dc149
+      md5: 9382935bc2c819a56916172d6cccce1e
       size: 1195566
     - path: models/category_encoder_otimizado.pkl
       hash: md5
@@ -66,7 +66,7 @@ stages:
       size: 13127
     - path: models/hybrid_config_otimizado.pkl
       hash: md5
-      md5: f137283ef6b66ad6fd837bf8e54957df
+      md5: 5c30e52e4003058399ef429fad270111
       size: 15146
     - path: models/product_encoder_otimizado.pkl
       hash: md5
@@ -85,16 +85,16 @@ stages:
       size: 384970
     - path: src/config/auxiliares_ml.py
       hash: md5
-      md5: af07ee17cd2cf6cec594fd22fde7eb69
-      size: 892
+      md5: 26901ca93f8ec0b736072349082eff2b
+      size: 861
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/scripts/modelo_ensemble.py
       hash: md5
-      md5: 93861b7ece49b67a00c9d87cdd93c89a
-      size: 25708
+      md5: b8dfb8988cb9cf718e3ab256a27ec1d5
+      size: 25036
     outs:
     - path: models/ensemble/
       hash: md5
@@ -122,20 +122,20 @@ stages:
       size: 408929907
     - path: src/config/mlflow_tracking.py
       hash: md5
-      md5: dc1ee5000533d10ea9487d77bc9db181
-      size: 8799
+      md5: 7befcd06f72fcbdbc37fd71620f0f341
+      size: 8595
     - path: src/config/model_utils.py
       hash: md5
-      md5: 1653165de4a79065bbb5109575b6dd63
-      size: 31323
+      md5: 974bc044107c4c80e6e737332d7498b9
+      size: 32419
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/config/sc_base_03_data.py
       hash: md5
-      md5: eee274a3a1dea821e95e61645d581152
-      size: 8324
+      md5: ca7c5fe6d88233404322718a3b0888e3
+      size: 8135
     - path: src/scripts/benchmark_sc_base_03.py
       hash: md5
       md5: b19137d447a9f7d7a0c3b837b89a61ee
@@ -147,8 +147,8 @@ stages:
       size: 1491364
     - path: report/benchmark_sc_base_03_metricas.json
       hash: md5
-      md5: 7244f63aba59ebb1286728ebebd20b7c
-      size: 1996
+      md5: 6012689c0c06c22fbc25e5bb83f7ab0d
+      size: 1899
   perfil_dados:
     cmd: python -m src.scripts.perfil_dados
     deps:
@@ -158,8 +158,8 @@ stages:
       size: 2139490
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/scripts/perfil_dados.py
       hash: md5
       md5: e1ab0325316b97c77566ba89d5935b63
@@ -167,8 +167,8 @@ stages:
     outs:
     - path: report/perfil_sc_base_01.json
       hash: md5
-      md5: 3570655fee05fe7a8294a6ed14e3a383
-      size: 6895
+      md5: 4f6ce2f0228468ada8232b7694ffae53
+      size: 6630
   perfil_sc_base_04:
     cmd: python -m src.scripts.perfil_sc_base_04
     deps:
@@ -182,8 +182,8 @@ stages:
       size: 5668612855
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/scripts/perfil_sc_base_04.py
       hash: md5
       md5: 94076d3146e4179158fd80b96ab58f07
@@ -191,8 +191,8 @@ stages:
     outs:
     - path: report/perfil_sc_base_04.json
       hash: md5
-      md5: 9c89517ecb0e21b8b60c8666806c90b7
-      size: 3368
+      md5: c7222d36ce6af7fe8a9b7fdc8dedacf9
+      size: 3239
   benchmark_escala_sc_base_04:
     cmd: python -m src.scripts.benchmark_sc_base_04
     deps:
@@ -206,22 +206,26 @@ stages:
       size: 5668612855
     - path: src/config/avaliacao_ranking.py
       hash: md5
-      md5: f9fa3c71924bab8816837674b86b8074
-      size: 13965
+      md5: c8f714ea2775cb97256dcbf1cbfefe86
+      size: 13727
     - path: src/config/model_utils.py
       hash: md5
-      md5: 1653165de4a79065bbb5109575b6dd63
-      size: 31323
+      md5: 974bc044107c4c80e6e737332d7498b9
+      size: 32419
     - path: src/config/paths.py
       hash: md5
-      md5: 48b36b810485ed7b444901a2511b341b
-      size: 1591
+      md5: fe590da5a2d734f7b3aeffde4d5d6b7d
+      size: 1546
     - path: src/scripts/benchmark_sc_base_04.py
       hash: md5
-      md5: 3c01f4a1ffccffe078b2abb743c81757
-      size: 26738
+      md5: 6f493d388b66dc02804c1e4631c1c275
+      size: 28931
     outs:
+    - path: models/best_model_escala.joblib
+      hash: md5
+      md5: 9609216da93dce8078d764776d72e7b0
+      size: 63325419
     - path: report/benchmark_sc_base_04_metricas.json
       hash: md5
-      md5: 17fe7f8d90e9e3bf45456cf88c1b74c3
-      size: 6929
+      md5: 28054857ce537037e2ca31b235be8594
+      size: 7097

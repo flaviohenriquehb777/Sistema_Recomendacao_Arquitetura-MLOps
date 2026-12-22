@@ -158,6 +158,8 @@ Os scripts em `src/scripts/` reproduzem cada etapa de forma reprodutível e são
 
 ## Resultados (base real sc_base_01)
 
+> **Histórico v1:** a tabela abaixo documenta o modelo da revisão `4d63277`. No retreino com desempate explícito, o híbrido manteve `alpha=0` e NDCG@7 de **0,0026** (arredondado); não superou a popularidade. Esta base não é o modelo principal servido.
+
 Métricas de **teste** (leave-last-out, catálogo completo, `k = 7`), do modelo final (`alpha = 0,0`):
 
 <div align="center">
@@ -205,6 +207,8 @@ A configuração **regularizado** venceu por NDCG@7 de **validação** (critéri
 
 ## Benchmark em Base Pública Real (sc_base_03)
 
+> **Histórico v1:** os números a seguir são anteriores à mudança do split. No retreino atual, o resultado foi **0,04668 de NDCG@7**, **0,03462 de MAP@7** e **0,0852 de Hit Rate@7** em 5.000 usuários. Comparação completa: [JSON da execução](report/benchmark_sc_base_03_metricas.json).
+
 > **Aviso de honestidade.** A base desta seção é **real** — o *log de eventos* público da **sc_base_03**, com *feedback* implícito de verdade (`view`, `addtocart`, `transaction`). Ela é **anonimizada** (sem nomes de produto/cliente) e recebe **filtros explícitos de tratabilidade** (itens/usuários relevantes + amostra determinística, `src/config/sc_base_03_data.py`). Por ser dado real, **não existe "teto oracle"** (não há fator latente verdadeiro conhecido).
 
 A sc_base_03 é um e-commerce **real**, com sinal implícito que o sistema não controla. Aqui o mesmo pipeline é executado sobre dado real de outra origem, sem qualquer ajuste de código.
@@ -240,6 +244,16 @@ Métricas de **teste** (*leave-last-out*, catálogo completo, `k = 7`):
 **Reprodutibilidade:** script `python -m src.scripts.benchmark_sc_base_03` (estágio DVC `benchmark_publico_sc_base_03`) · métricas em [`report/benchmark_sc_base_03_metricas.json`](report/benchmark_sc_base_03_metricas.json). Os CSVs brutos da base (`dados/sc_base_03/`, ~1 GB) são obtidos na etapa 2 do roadmap (ver `docs/ROADMAP_RECOMENDACAO_ESCALA.md`) e **não são versionados**.
 
 ## Benchmark de Escala (sc_base_04)
+
+**Release atual (protocolo v2).** Nos 109.950.743 eventos, o split e os filtros
+resultaram em 1.753.665 usuários elegíveis. Na coorte determinística de 50.000
+usuários, com 99.609 produtos candidatos, o híbrido ALS + item-kNN (`alpha=0,5`,
+`beta=0,5`) foi escolhido por NDCG@10 de validação. No teste: **NDCG@10
+0,10011** (IC 95%: 0,09795 a 0,10246), **MAP@10 0,08003** e **Hit Rate@10
+16,582%**; o item-kNN isolado obteve NDCG@10 de 0,08537. O ganho relativo
+medido foi **17,26%**; não é estimativa de conversão, margem ou receita.
+
+> **Histórico v1:** o quadro e a interpretação abaixo descrevem a revisão `4d63277`, cujo split não reservava corretamente o alvo de validação. Os ganhos de **17%** e **201%** não são critérios de aceite da nova versão. Para o protocolo corrigido, consulte o [relatório do treino](report/benchmark_sc_base_04_metricas.json) e o [manifesto do modelo servido](release-escala.json).
 
 > **Aviso de honestidade.** A `sc_base_04` é **real**: ~14 GB de log de eventos implícitos (`view`, `cart`, `purchase`) de uma loja multicategoria. Nenhum número abaixo é estimado — todos são medidos no bruto por um estágio DVC reprodutível (`benchmark_escala_sc_base_04`).
 
@@ -330,6 +344,9 @@ uv run python -m src.config.sync_clearml_artifacts download   # restaura do Clea
 - Credenciais em `~/clearml.conf` na **raiz do HOME** (o SDK não lê de `~/.clearml/`).
 
 #### Onde as métricas aparecem: TASKS → SCALARS vs MODELS → SCALARS
+Na release de escala, a Task registra as métricas de teste de cada algoritmo e o modelo registra NDCG@10, MAP@10 e Hit Rate@10. O identificador de promoção é o `model_id` de `release-escala.json`, não a tag nem a data de upload. O `sha256` cobre o pacote completo.
+
+A tabela abaixo descreve o baseline NeuMF:
 A publicação é dividida para não duplicar detalhe onde ele não agrega:
 
 | Local | Conteúdo | Papel |
@@ -339,13 +356,13 @@ A publicação é dividida para não duplicar detalhe onde ele não agrega:
 
 O modelo também recebe **metadados de rastreabilidade** (`OutputModel.set_metadata`): `base`, `top_k`, `seed`, `alpha`, `artifact_version` (SHA-256 curto do `.keras`), `commit` (SHA curto do git), `holdout` e `eval_set`. Assim, cada versão do modelo é autoexplicativa.
 
-> **Nota de reprodutibilidade.** O resumo em **MODELS → SCALARS** é reavaliado no *runner* do CI (GitHub Actions) a partir do **modelo congelado**. Em uma base minúscula e repleta de empates como a `sc_base_01`, o não-determinismo de ponto flutuante da avaliação pode deslocar as métricas na **última casa decimal** (≈ 0,0003). A variação é **ocasional, não um deslocamento fixo da CPU**: execuções do *runner* já reproduziram **exatamente** os valores de referência (`ndcg@7 = 0,0027`) e, em outras, diferiram na última casa. Isso **não altera a conclusão** (ganho de NDCG sobre os mais-populares mantém-se `0,0000`). Os valores da seção [Resultados](#resultados-base-real-sc_base_01) refletem o run de referência local e permanecem a **fonte auditada**; o número publicado no Registry documenta a execução no CI. O ID da versão (`model_id`) é impresso no log do workflow para fechar a linhagem Task → Model.
+> **Nota de reprodutibilidade.** Houve variação entre runs históricos do baseline. A causa específica não foi isolada; a auditoria demonstrou sensibilidade a empates de data e score. Na escala, o CI compara o ranking de referência e reavalia o holdout do pacote identificado por hash.
 
 #### Política de versionamento do campeão
 - **Cada execução cria UMA única versão imutável** do modelo — nunca reutilizamos `base_model_id`, então modelos publicados não são sobrescritos.
 - A versão promovida a campeão ativo recebe a tag **`champion`** (mais `base:<...>` e `k:<...>`), o que a torna localizável na família de modelos.
 - O **histórico** permanece no ClearML: as TASKS guardam as execuções; os MODELOS guardam o artefato + resumo. Nada é apagado nem arquivado automaticamente.
-- Para **republicar** o campeão (ex.: após trocar as credenciais), use `uv run python -m src.scripts.publicar_campeao` — ele reavalia o holdout do modelo salvo de forma determinística e **não retreina**.
+- Para publicar o pacote novo de escala após o treino, o mantenedor usa `uv run --frozen python -m src.scripts.release_escala publicar`. O fluxo baixa os pesos de volta antes de gravar o manifesto e não cria outra versão para o mesmo pacote já fixado. O técnico usa **verificar**, que não publica.
 
 ### MLflow — tracking local (transição)
 - Backend **local em SQLite** (`sqlite:///<raiz>/mlflow.db`) por padrão — 100 % offline e recomendado pelo MLflow 3 (o antigo *file store* `mlruns/` está em *maintenance mode*).
@@ -396,6 +413,29 @@ Sistema_Recomendacao_Arquitetura-MLOps/
 ```
 
 ## Instalação e Uso
+
+**Verificação da release de escala (sem retreino).** Em um clone da revisão que
+contém `release-escala.json`, com `uv`, Python 3.11 e acesso de leitura ao projeto
+ClearML, execute:
+
+```bash
+uv run --frozen python -m src.scripts.release_escala verificar
+```
+
+O comando busca o **Model ID fixado no Git**, confere tamanho e SHA-256 antes
+de carregar o pacote, recalcula NDCG@10, MAP@10 e Hit Rate@10 em todos os
+usuários de teste e exercita `/health` e `/recommend` (com e sem histórico).
+Qualquer diferença absoluta acima de `1e-8` nas três métricas encerra o comando
+com erro. Para repetir a inferência **não** são necessários os CSVs de 14 GB.
+Retreinar é uma operação distinta, com dados de origem, tempo e recursos próprios.
+
+O objetivo offline é descobrir produtos ainda não vistos. O ranking usa
+score decrescente e ID codificado crescente em caso de empate. Na escala,
+o treino exclui os dois últimos produtos distintos por usuário; o penúltimo
+seleciona algoritmo e pesos e já é conhecido quando o último é avaliado.
+O produto é considerado relevante a partir de interação, não necessariamente
+compra. Ganho de NDCG não comprova ganho de receita, conversão ou margem.
+Para isso é necessário um experimento controlado com tráfego da empresa.
 
 Pré-requisitos: **Python 3.11**, **uv** (instalação: <https://docs.astral.sh/uv/>) e Git. Os artefatos (dados, modelos e relatórios) são versionados no **ClearML**, logo o download exige credenciais válidas do ClearML.
 
@@ -453,21 +493,20 @@ A suíte cobre as utilidades do modelo (criação da NeuMF, prior de popularidad
 
 ## Serviço de Inferência (API)
 
-O modelo treinado é exposto como um serviço REST de **referência** (`serving/`), pronto para ser empacotado e entregue a um time de produção. O serviço é **agnóstico de base**: a base servida é declarada em `DATA_PATH` (ex.: `sc_base_01`) e o papel do conjunto em `MODEL_VARIANT` — o conjunto entregue hoje é o de `sc_base_01`, rotulado como **`baseline`** (teste de fumaça de infraestrutura), não como modelo principal da API.
+Por padrão, a API carrega o pacote congelado de `sc_base_04`. A seleção do algoritmo usa a validação, não o teste. A coorte, os fatores ou similaridades, o catálogo e os itens vistos viajam juntos. O baseline NeuMF continua disponível localmente com `MODEL_VARIANT=baseline` e `DATA_PATH` apontando para o Parquet correspondente.
 
 - **`GET /health`** — estado do serviço, base servida (`base_code`), papel do conjunto (`variant`) e artefatos carregados;
-- **`POST /recommend`** — top-k com `ranking_mode` explícito (`popularity` ou `hybrid`) e **SHAP aditivo sobre o score efetivamente usado no ranking** (cliente, produto, categoria, subcategoria). Clientes sem histórico (*cold start*) recebem o *fallback* por popularidade, com `cold_start = true` e explicação vazia. O `alpha` é selecionado por validação; nesta base sc_base_01, o modo atual é `popularity`.
+- **`POST /recommend`**: na escala, `customer_name` recebe o ID textual do usuário da coorte e `ranking_mode` identifica o algoritmo. O serviço não inventa nomes comerciais para produtos identificados só por código. Usuário desconhecido recebe popularidade de treino. SHAP está disponível apenas na variante NeuMF; a de escala retorna `shap: {}`.
 
-O serviço carrega os artefatos (`models/` e o parquet indicado por `DATA_PATH`, versionados no DVC) **uma única vez** no *startup*; se eles não estiverem disponíveis, `/recommend` responde **503** em vez de falhar. Sem `DATA_PATH` o serviço não assume nenhuma base e recusa o *startup*.
+Sem o pacote correto, `/health` e `/recommend` respondem **503**. A API não busca modelos na rede nem troca silenciosamente para outra variante.
 
-**Subir localmente** (sem Docker) — `DATA_PATH` é obrigatório:
+**Subir localmente**, depois da verificação:
 
 ```bash
-export DATA_PATH=dados/sc_base_01/sc_base_01_tratado.parquet
-uv run uvicorn serving.app:app --host 0.0.0.0 --port 8000
+uv run --frozen uvicorn serving.app:app --host 127.0.0.1 --port 8000
 ```
 
-**Build e execução via Docker** (rode `uv run dvc pull` antes, para que os artefatos existam no contexto de build):
+**Build e execução via Docker** (rode a verificação da release antes; não use `dvc pull`):
 
 ```bash
 docker build -t sistema-recomendacao:latest .
@@ -492,7 +531,7 @@ A documentação interativa (OpenAPI/Swagger) fica em <http://localhost:8000/doc
 - **Reprodutibilidade:** todas as funções usam sementes fixas (`RANDOM_SEED = 42`), o ambiente é congelado pelo `uv.lock` e os artefatos são versionados pelo DVC.
 - **Credenciais isoladas:** o rastreamento usa variáveis **próprias do projeto** para não herdar configuração de outros repositórios.
 - **Limitação honesta:** o desempenho é limitado pelo tamanho e pela esparsidade da base; o pipeline de ranking, a metodologia de avaliação e a explicabilidade estão prontos para escalar com mais dados.
-- **Bases e papéis:** `sc_base_01` é o **teste de fumaça de infraestrutura** (ETL, DVC, MLflow, SHAP, cold start) e expõe sua limitação honesta; `sc_base_03` prova que o **mesmo pipeline generaliza para dado real de outra origem** (+363,5 % de NDCG@7 sobre a popularidade, com personalização plena `α = 1,0`); `sc_base_04` é o **benchmark principal de escala** — em 109,95 milhões de eventos, o modelo final (híbrido ALS + item-kNN) atinge NDCG@10 de 0,1257, **+201 % sobre a popularidade** e **+17 % sobre o melhor baseline isolado** (ver [Benchmark de Escala (sc_base_04)](#benchmark-de-escala-sc_base_04)); `sc_base_05` é o **domínio cruzado**, reservado para validar generalização.
+- **Bases e papéis:** `sc_base_01` testa a infraestrutura e SHAP; `sc_base_03` testa o método em outra base com treino próprio; `sc_base_04` seleciona a política da demonstração de escala. `sc_base_05` é reservada para avaliar generalização, não uma validação já concluída.
 
 ## Licença
 

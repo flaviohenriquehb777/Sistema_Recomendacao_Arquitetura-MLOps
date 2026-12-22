@@ -7,6 +7,7 @@ import math
 import os
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 import joblib
@@ -16,6 +17,20 @@ from serving.escala import MANIFESTO, PACOTE, ServicoEscala, conferir_pacote
 from src.config.clearml_tracking import _git_commit, _register_model, setup_clearml
 from src.config.model_utils import top_k_indices
 from src.config.paths import REPORTS_DIR
+
+TITULO = "teste (dois produtos reservados)"
+
+
+def escalares_remotos(model_id):
+    from clearml.backend_api.session import Session
+
+    resposta = Session().send_request(
+        service="events", action="scalar_metrics_iter_histogram",
+        json={"task": model_id, "model_events": True},
+    )
+    resposta.raise_for_status()
+    dados = resposta.json()["data"].get(TITULO, {})
+    return {nome: serie["y"][-1] for nome, serie in dados.items() if serie.get("y")}
 
 
 def reavaliar(servico):
@@ -88,7 +103,8 @@ def publicar():
         )
     if MANIFESTO.exists():
         anterior = json.loads(MANIFESTO.read_text("utf-8"))
-        if anterior["sha256"] == sha:
+        if anterior["sha256"] == sha and escalares_remotos(anterior["model_id"]).keys() == metricas.keys():
+            comparar(escalares_remotos(anterior["model_id"]), metricas)
             conferir_pacote(
                 Model(model_id=anterior["model_id"]).get_weights(
                     raise_on_error=True, force_download=True
@@ -124,8 +140,18 @@ def publicar():
         )
         for k, v in metricas.items():
             modelo.report_scalar(
-                title="teste (dois produtos reservados)", series=k, value=v, iteration=0
+                title=TITULO, series=k, value=v, iteration=0
             )
+        # No SDK 2.3, o reporter do modelo tem fila distinta da Task. O servidor
+        # recusa eventos pendentes depois de publish() bloquear a versão.
+        modelo._reporter.flush()
+        modelo._reporter.wait_for_events(timeout=60)
+        for _ in range(15):
+            valores = escalares_remotos(modelo.id)
+            if valores.keys() == metricas.keys():
+                break
+            time.sleep(2)
+        comparar(valores, metricas)
         for k in ("sha256", "algoritmo", "commit", "protocolo"):
             modelo.set_metadata(k, str(referencia[k]))
         modelo.set_metadata("seed", "42")

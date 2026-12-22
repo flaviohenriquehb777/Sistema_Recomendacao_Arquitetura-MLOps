@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -122,6 +123,9 @@ def download(project_name: str) -> None:
 
 
 def main() -> None:
+    # O SDK arredonda o total em MiB na barra. O progresso por arquivo abaixo
+    # não depende dessa estimativa; erros e avisos do SDK continuam visíveis.
+    os.environ.setdefault("TQDM_DISABLE", "1")
     parser = argparse.ArgumentParser(
         description="Sincroniza os artefatos do DVC com o ClearML Datasets."
     )

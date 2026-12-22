@@ -9,12 +9,12 @@
     "min_eventos_item": 50,
     "min_itens_usuario": 5,
     "max_usuarios_coorte": 50000,
-    "usuarios_elegiveis": 2338236,
+    "usuarios_elegiveis": 1753665,
     "usuarios_coorte": 50000,
-    "itens_catalogo": 105047
+    "itens_catalogo": 99609
   },
   "protocolo": {
-    "split": "leave-last-out (último evento = teste; penúltimo = validação)",
+    "split": "v2: dois últimos produtos distintos por usuário; empate por ID; validação excluída dos candidatos de teste",
     "candidatos": "catálogo completo, com exclusão dos itens vistos",
     "feedback": "implícito binário (todos os tipos de evento)",
     "k": 10,
@@ -32,175 +32,184 @@
     },
     "alpha_als_sem_knn": 0.5,
     "historico_pesos_validacao": {
-      "0.0,0.0": 0.019468774268823135,
-      "0.25,0.0": 0.045114611130318644,
-      "0.5,0.0": 0.04722049965058864,
-      "1.0,0.0": 0.046033996050749065,
-      "2.0,0.0": 0.04554195546549835,
-      "0.0,0.5": 0.05452392642095075,
-      "0.25,0.5": 0.0587774345261736,
-      "0.5,0.5": 0.059707280888707324,
-      "1.0,0.5": 0.05768987821962995,
-      "2.0,0.5": 0.05391746221196552,
-      "0.0,1.0": 0.052231450105134795,
-      "0.25,1.0": 0.05535320620492785,
-      "0.5,1.0": 0.05756163884594125,
-      "1.0,1.0": 0.05874616833222206,
-      "2.0,1.0": 0.0578740126139911,
-      "0.0,2.0": 0.051654462638861635,
-      "0.25,2.0": 0.05276131064604273,
-      "0.5,2.0": 0.0543003350296443,
-      "1.0,2.0": 0.05666031426278541,
-      "2.0,2.0": 0.05817068974594448
+      "0.0,0.0": 0.0353379666403045,
+      "0.25,0.0": 0.06275375039437799,
+      "0.5,0.0": 0.06564308693407489,
+      "1.0,0.0": 0.06530916662292066,
+      "2.0,0.0": 0.0655011240408373,
+      "0.0,0.5": 0.08085229772123304,
+      "0.25,0.5": 0.08650788965765563,
+      "0.5,0.5": 0.08750810354787351,
+      "1.0,0.5": 0.08684226835756058,
+      "2.0,0.5": 0.0805875785887855,
+      "0.0,1.0": 0.0773671253158507,
+      "0.25,1.0": 0.0808717819129258,
+      "0.5,1.0": 0.08439946196826872,
+      "1.0,1.0": 0.08714125137208352,
+      "2.0,1.0": 0.08663530189756283,
+      "0.0,2.0": 0.07455134078421774,
+      "0.25,2.0": 0.07786202327202596,
+      "0.5,2.0": 0.08060295677656795,
+      "1.0,2.0": 0.08354512720450752,
+      "2.0,2.0": 0.08697918811734913
     }
   },
   "metricas": {
     "aleatorio": {
-      "ndcg@10": 4.156259305271552e-05,
-      "map@10": 2.4e-05,
+      "ndcg@10": 4.861353116146786e-05,
+      "map@10": 3.1666666666666666e-05,
       "hit_rate@10": 0.0001,
       "ndcg@10_ic": {
-        "media": 4.156259305271552e-05,
+        "media": 4.861353116146786e-05,
         "ic_inferior": 1e-05,
-        "ic_superior": 8.003906482631785e-05
+        "ic_superior": 9.584059348440358e-05
       },
       "map@10_ic": {
-        "media": 2.4e-05,
-        "ic_inferior": 4e-06,
-        "ic_superior": 4.866666666666666e-05
+        "media": 3.1666666666666666e-05,
+        "ic_inferior": 6.666666666666667e-06,
+        "ic_superior": 6.166666666666666e-05
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.0001047150323188668,
-      "novidade": 18.13236501989859,
+      "cobertura_catalogo": 0.0001104317882922226,
+      "novidade": 18.159785131296058,
       "diversidade_categoria": 1.0,
-      "segundos": 117.36
+      "segundos": 56.73
     },
     "mais_populares": {
-      "ndcg@10": 0.041695356877864735,
-      "map@10": 0.030671285714285717,
-      "hit_rate@10": 0.07786,
+      "ndcg@10": 0.0386234373224547,
+      "map@10": 0.028748301587301586,
+      "hit_rate@10": 0.07092,
       "ndcg@10_ic": {
-        "media": 0.041695356877864735,
-        "ic_inferior": 0.04024673819371314,
-        "ic_superior": 0.04311806253301373
+        "media": 0.0386234373224547,
+        "ic_inferior": 0.03736216651810439,
+        "ic_superior": 0.039942060601547195
       },
       "map@10_ic": {
-        "media": 0.030671285714285717,
-        "ic_inferior": 0.029447211111111107,
-        "ic_superior": 0.031851047817460315
+        "media": 0.028748301587301586,
+        "ic_inferior": 0.0276775255952381,
+        "ic_superior": 0.029869970238095234
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.00043789922606071567,
-      "novidade": 8.180205336448026,
-      "diversidade_categoria": 0.11144200000000004,
-      "segundos": 153.46
+      "cobertura_catalogo": 0.0003614131253200012,
+      "novidade": 8.29771948664107,
+      "diversidade_categoria": 0.113876,
+      "segundos": 37.55
     },
     "recencia": {
-      "ndcg@10": 0.04017064780600972,
-      "map@10": 0.029480333333333334,
-      "hit_rate@10": 0.07548,
+      "ndcg@10": 0.037513392029395715,
+      "map@10": 0.028004809523809522,
+      "hit_rate@10": 0.0687,
       "ndcg@10_ic": {
-        "media": 0.04017064780600972,
-        "ic_inferior": 0.0387103932059043,
-        "ic_superior": 0.04150412672625968
+        "media": 0.037513392029395715,
+        "ic_inferior": 0.03630498551929365,
+        "ic_superior": 0.038742988158420436
       },
       "map@10_ic": {
-        "media": 0.029480333333333334,
-        "ic_inferior": 0.028330668253968253,
-        "ic_superior": 0.03065902579365079
+        "media": 0.028004809523809522,
+        "ic_inferior": 0.026928104365079364,
+        "ic_superior": 0.029114093452380956
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.00039982103249021865,
-      "novidade": 8.311478693500883,
-      "diversidade_categoria": 0.19755800000000004,
-      "segundos": 166.37
+      "cobertura_catalogo": 0.00034133461835777893,
+      "novidade": 8.38855955025734,
+      "diversidade_categoria": 0.10735000000000001,
+      "segundos": 38.4
     },
     "item_knn": {
-      "ndcg@10": 0.10739786793451536,
-      "map@10": 0.08582262698412699,
-      "hit_rate@10": 0.17778,
+      "ndcg@10": 0.08537200631958354,
+      "map@10": 0.06763596825396827,
+      "hit_rate@10": 0.14342,
       "ndcg@10_ic": {
-        "media": 0.10739786793451536,
-        "ic_inferior": 0.10517288360685838,
-        "ic_superior": 0.1096523697851102
+        "media": 0.08537200631958354,
+        "ic_inferior": 0.08346131201757637,
+        "ic_superior": 0.08742844102300468
       },
       "map@10_ic": {
-        "media": 0.08582262698412699,
-        "ic_inferior": 0.08367935634920635,
-        "ic_superior": 0.08782245853174603
+        "media": 0.06763596825396827,
+        "ic_inferior": 0.06594797599206349,
+        "ic_superior": 0.06949415
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.4504269517454092,
-      "novidade": 14.115355181807189,
-      "diversidade_categoria": 0.261606,
-      "segundos": 111.84
+      "cobertura_catalogo": 0.4377917658042948,
+      "novidade": 14.051892129757274,
+      "diversidade_categoria": 0.24164800000000003,
+      "segundos": 39.07
     },
     "als": {
-      "ndcg@10": 0.09460283770838458,
-      "map@10": 0.07409467460317459,
-      "hit_rate@10": 0.1618,
+      "ndcg@10": 0.07544834044571168,
+      "map@10": 0.05882965873015873,
+      "hit_rate@10": 0.1301,
       "ndcg@10_ic": {
-        "media": 0.09460283770838458,
-        "ic_inferior": 0.09242902598410255,
-        "ic_superior": 0.09666440883362497
+        "media": 0.07544834044571168,
+        "ic_inferior": 0.07358633172072127,
+        "ic_superior": 0.07753874339770646
       },
       "map@10_ic": {
-        "media": 0.07409467460317459,
-        "ic_inferior": 0.07219393174603175,
-        "ic_superior": 0.0760339490079365
+        "media": 0.05882965873015873,
+        "ic_inferior": 0.05713402301587301,
+        "ic_superior": 0.060725814682539674
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.01878206897864765,
-      "novidade": 10.583724108722958,
-      "diversidade_categoria": 0.22246400000000002,
-      "segundos": 134.36
+      "cobertura_catalogo": 0.020640705157164513,
+      "novidade": 10.707656417689396,
+      "diversidade_categoria": 0.22599600000000003,
+      "segundos": 58.66
     },
     "hibrido_popularity_first": {
-      "ndcg@10": 0.09471461416854689,
-      "map@10": 0.07437363492063491,
-      "hit_rate@10": 0.16138,
+      "ndcg@10": 0.07677007166647502,
+      "map@10": 0.06011106349206349,
+      "hit_rate@10": 0.1315,
       "ndcg@10_ic": {
-        "media": 0.09471461416854689,
-        "ic_inferior": 0.09250520279764313,
-        "ic_superior": 0.09680970017433191
+        "media": 0.07677007166647502,
+        "ic_inferior": 0.07488053630111675,
+        "ic_superior": 0.07883257933630701
       },
       "map@10_ic": {
-        "media": 0.07437363492063491,
-        "ic_inferior": 0.07238199404761904,
-        "ic_superior": 0.0762796353174603
+        "media": 0.06011106349206349,
+        "ic_inferior": 0.0584048125,
+        "ic_superior": 0.06203254523809524
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.012622921168619761,
-      "novidade": 10.185827920526433,
-      "diversidade_categoria": 0.228196,
-      "segundos": 233.46
+      "cobertura_catalogo": 0.014175425915328936,
+      "novidade": 10.279694209260576,
+      "diversidade_categoria": 0.23268,
+      "segundos": 108.21
     },
     "hibrido_knn_als": {
-      "ndcg@10": 0.12565000676348698,
-      "map@10": 0.10053810317460318,
-      "hit_rate@10": 0.20766,
+      "ndcg@10": 0.10010688720048702,
+      "map@10": 0.08002626984126983,
+      "hit_rate@10": 0.16582,
       "ndcg@10_ic": {
-        "media": 0.12565000676348698,
-        "ic_inferior": 0.12321144999948593,
-        "ic_superior": 0.12798844669858403
+        "media": 0.10010688720048702,
+        "ic_inferior": 0.09794721845991015,
+        "ic_superior": 0.10245756103196414
       },
       "map@10_ic": {
-        "media": 0.10053810317460318,
-        "ic_inferior": 0.09832990337301586,
-        "ic_superior": 0.10268747876984127
+        "media": 0.08002626984126983,
+        "ic_inferior": 0.07797146547619048,
+        "ic_superior": 0.08212411626984126
       },
       "num_usuarios": 50000,
-      "cobertura_catalogo": 0.28217845345416814,
-      "novidade": 11.575490393786174,
-      "diversidade_categoria": 0.18958600000000003,
-      "segundos": 347.56
+      "cobertura_catalogo": 0.259233603389252,
+      "novidade": 11.578551950097197,
+      "diversidade_categoria": 0.18408000000000008,
+      "segundos": 189.02
     }
   },
+  "selecionado_na_validacao": "hibrido_knn_als",
+  "ndcg_validacao": {
+    "mais_populares": 0.0353379666403045,
+    "recencia": 0.03396578463295867,
+    "item_knn": 0.07329737384714925,
+    "als": 0.06431256338053586,
+    "hibrido_popularity_first": 0.06564308693407489,
+    "hibrido_knn_als": 0.08750810354787351
+  },
   "comparacao": {
-    "melhor_baseline_ndcg": 0.10739786793451536,
-    "ganho_hibrido_sobre_melhor_baseline": 0.16994880047433214,
-    "ganho_als_sobre_populares": 1.2689058157122384,
-    "ganho_knn_sobre_populares": 1.5757752415720616
+    "melhor_baseline_ndcg": 0.08537200631958354,
+    "ganho_hibrido_sobre_melhor_baseline": 0.17259616490380458,
+    "ganho_als_sobre_populares": 0.9534341238408603,
+    "ganho_knn_sobre_populares": 1.210367907103659
   },
   "limitacoes_conhecidas": [
     "A coorte é uma amostra determinística de usuários elegíveis — necessária para o ranking do catálogo completo ser tratável.",
